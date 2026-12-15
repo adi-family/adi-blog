@@ -1,0 +1,65 @@
+---
+import type { Article } from '~/blog/posts';
+import { formatDate, isoDate } from '~/blog/rules';
+import { DEFAULT_AUTHOR } from '~/site';
+
+interface Props {
+  article: Article;
+  featured?: boolean;
+}
+
+const { article, featured = false } = Astro.props;
+const { data } = article;
+const searchBlob = [data.title, data.description, data.author ?? DEFAULT_AUTHOR, ...data.tags]
+  .join(' ')
+  .toLowerCase();
+---
+
+<article
+  class:list={['card', { 'card-featured': featured }]}
+  data-article-card
+  data-search={searchBlob}
+  data-tags={data.tags.join(',')}
+>
+  <a class="card-link" href={article.url}>
+    {
+      data.image && (
+        <div class="card-media">
+          <img
+            src={data.image}
+            alt={data.imageAlt ?? data.title}
+            loading={featured ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+        </div>
+      )
+    }
+    <div class="card-body">
+      <div class="card-meta">
+        <time datetime={isoDate(data.date)}>{formatDate(data.date)}</time>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>{article.readingMinutes} min read</span>
+        {
+          data.author && (
+            <>
+              <span class="sep" aria-hidden="true">·</span>
+              <span>{data.author}</span>
+            </>
+          )
+        }
+        {article.draft && <span class="pill pill-warn">Draft</span>}
+      </div>
+      <h2 class="card-title">{data.title}</h2>
+      <p class="card-desc">{data.description}</p>
+      {
+        data.tags.length > 0 && (
+          <ul class="card-tags" aria-label="Tags">
+            {data.tags.map((tag) => (
+              <li class="tag">{tag}</li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </a>
+</article>

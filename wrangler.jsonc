@@ -1,0 +1,19 @@
+// How the site is deployed: `wrangler deploy` uploads dist/ to Cloudflare Workers static assets.
+//
+// No `main`: there is no worker script. Every request is answered with a file from dist/ by
+// Cloudflare's asset server, with dist/_headers applied at deploy time. Nothing runs per
+// request, which is the whole point — the same directory can be served by any CDN or static
+// host that maps a path to its index.html.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adi-blog",
+  "compatibility_date": "2026-12-01",
+  // The withadi.dev Cloudflare account, which owns the zone.
+  "account_id": "5b81c76ca545338aa9e85215c001a768",
+  "routes": [{ "pattern": "blog.withadi.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "force-trailing-slash"
+  }
+}

@@ -1,0 +1,16 @@
+---
+import Layout from '~/layouts/Layout.astro';
+import { SITE_NAME } from '~/site';
+---
+
+<Layout title={`Not found — ${SITE_NAME}`} noindex>
+  <div class="c front">
+    <section class="intro">
+      <h1>Nothing at this address</h1>
+      <p class="lede">
+        That article does not exist or has not been published yet.{' '}
+        <a class="link" href="/">All published articles are on the front page.</a>
+      </p>
+    </section>
+  </div>
+</Layout>

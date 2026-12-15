@@ -1,0 +1,24 @@
+---
+// <Callout> for MDX articles (auto-provided via components/mdx/index.ts).
+//   <Callout>One instance carries unlimited users.</Callout>
+//   <Callout kind="warning" title="Before you upgrade">Take a backup first.</Callout>
+interface Props {
+  kind?: 'note' | 'warning';
+  title?: string;
+}
+
+const { kind = 'note', title } = Astro.props;
+if (kind !== 'note' && kind !== 'warning') {
+  throw new Error(`<Callout kind="${kind}">: kind must be "note" or "warning".`);
+}
+const label = title ?? (kind === 'warning' ? 'Warning' : 'Note');
+const inner = (await Astro.slots.render('default')).trim();
+const body = /^<(p|ul|ol|pre|div|figure|blockquote|table|h[1-6])\b/.test(inner)
+  ? inner
+  : `<p>${inner}</p>`;
+---
+
+<aside class:list={['callout', `callout-${kind}`]} role="note">
+  <p class="callout-label"><strong>{label}</strong></p>
+  <Fragment set:html={body} />
+</aside>

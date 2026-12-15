@@ -1,0 +1,40 @@
+---
+import Icon from '~/components/Icon.astro';
+import Mark from '~/components/Mark.astro';
+import { DOCS_URL, DOWNLOAD_URL, SITE_NAME, STORE_URL } from '~/site';
+
+interface Props {
+  query?: string;
+}
+
+const { query = '' } = Astro.props;
+const home = Astro.url.pathname === '/';
+---
+
+<header class="bar">
+  <div class="c bar-in">
+    <a class="brand" href="/" aria-label={`${SITE_NAME} — home`}>
+      <Mark size={18} />
+      <span>{SITE_NAME}</span>
+    </a>
+    <form class="search" action="/" method="get" role="search">
+      <Icon name="search" size={16} />
+      <input
+        type="search"
+        name="q"
+        value={query}
+        placeholder="Search articles, topics, tags…"
+        aria-label="Search articles"
+        autocomplete="off"
+        spellcheck="false"
+        data-search-input
+      />
+    </form>
+    <nav class="nav" aria-label="Main">
+      <a class="is-on" href="/" aria-current={home ? 'page' : undefined}>Articles</a>
+      <a href={STORE_URL}>Store</a>
+      <a href={DOCS_URL}>Docs</a>
+      <a href={DOWNLOAD_URL}>Get ADI</a>
+    </nav>
+  </div>
+</header>

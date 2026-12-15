@@ -1,0 +1,48 @@
+---
+import '~/styles/global.css';
+import geist from '~/assets/fonts/geist-latin.woff2?url';
+import { absolute } from '~/blog/rules';
+import Footer from '~/components/Footer.astro';
+import Header from '~/components/Header.astro';
+import { SITE_NAME } from '~/site';
+
+interface Props {
+  title: string;
+  description?: string;
+  noindex?: boolean;
+  query?: string;
+}
+
+const { title, description = '', noindex = false, query } = Astro.props;
+const canonical = absolute(Astro.url.pathname);
+---
+
+<!doctype html>
+<html lang="en" class="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
+    <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
+    <meta name="theme-color" content="#FBFAF8" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    <slot name="head" />
+  </head>
+  <body>
+    <Header query={query} />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '~/scripts/ui.ts';
+    </script>
+  </body>
+</html>

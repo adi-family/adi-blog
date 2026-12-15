@@ -1,0 +1,47 @@
+---
+import { tags, type TagHub } from '~/blog/posts';
+import ArticleCard from '~/components/ArticleCard.astro';
+import Icon from '~/components/Icon.astro';
+import Seo from '~/components/Seo.astro';
+import Layout from '~/layouts/Layout.astro';
+import { SITE_NAME } from '~/site';
+
+export async function getStaticPaths() {
+  const hubs = await tags();
+  return hubs.map((hub) => ({
+    params: { tag: hub.slug },
+    props: { hub },
+  }));
+}
+
+interface Props {
+  hub: TagHub;
+}
+
+const { hub } = Astro.props;
+const description = `${hub.count} ${hub.count === 1 ? 'article' : 'articles'} tagged "${hub.slug}" on ${SITE_NAME}.`;
+---
+
+<Layout title={`${hub.slug} — ${SITE_NAME}`} description={description}>
+  <Seo slot="head" title={`Topic: ${hub.slug}`} description={description} />
+
+  <div class="c front">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">
+        <Icon name="arrow-left" size={14} />
+        <span>All articles</span>
+      </a>
+    </nav>
+
+    <section class="intro">
+      <h1>{hub.slug}</h1>
+      <p class="lede">{description}</p>
+    </section>
+
+    <section class="feed" aria-label={`Articles tagged ${hub.slug}`}>
+      <div class="grid">
+        {hub.articles.map((article) => <ArticleCard article={article} />)}
+      </div>
+    </section>
+  </div>
+</Layout>

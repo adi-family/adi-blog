@@ -1,0 +1,68 @@
+---
+import { articles, tags } from '~/blog/posts';
+import { blogIndexJsonLd } from '~/blog/rules';
+import ArticleCard from '~/components/ArticleCard.astro';
+import Seo from '~/components/Seo.astro';
+import Layout from '~/layouts/Layout.astro';
+import { DOCS_URL, HOME_URL, SITE_DESCRIPTION, SITE_NAME, STORE_URL } from '~/site';
+
+const list = await articles();
+const tagHubs = await tags();
+const [lead, ...rest] = list;
+---
+
+<Layout title={SITE_NAME} description={SITE_DESCRIPTION}>
+  <Seo slot="head" title={SITE_NAME} description={SITE_DESCRIPTION} jsonLd={blogIndexJsonLd()} />
+
+  <div class="c front">
+    <section class="intro">
+      <h1>Articles</h1>
+      <p class="lede">{SITE_DESCRIPTION}</p>
+      {
+        tagHubs.length > 0 && (
+          <nav class="chips" aria-label="Topics">
+            <a class="chip is-on" href="/" aria-current="page">
+              All <span class="chip-count">{list.length}</span>
+            </a>
+            {tagHubs.map((hub) => (
+              <a class="chip" href={`/tag/${hub.slug}/`}>
+                {hub.slug} <span class="chip-count">{hub.count}</span>
+              </a>
+            ))}
+          </nav>
+        )
+      }
+    </section>
+
+    <p class="search-status" data-search-status hidden aria-live="polite"></p>
+
+    {
+      list.length === 0 ? (
+        <section class="empty" aria-label="No articles yet">
+          <p class="empty-title">No articles published yet.</p>
+          <p class="empty-body">
+            Articles will appear here as soon as they are published. In the meantime, explore{' '}
+            <a class="link" href={HOME_URL}>ADI</a>, browse the{' '}
+            <a class="link" href={STORE_URL}>Store</a>, or read the{' '}
+            <a class="link" href={DOCS_URL}>Docs</a>.
+          </p>
+        </section>
+      ) : (
+        <section class="feed" aria-label="Articles">
+          {lead && <ArticleCard article={lead} featured />}
+          {rest.length > 0 && (
+            <div class="grid">
+              {rest.map((article) => (
+                <ArticleCard article={article} />
+              ))}
+            </div>
+          )}
+          <div class="empty" data-search-empty hidden>
+            <p class="empty-title">No matching articles</p>
+            <p class="empty-body">Try another keyword or clear the search box.</p>
+          </div>
+        </section>
+      )
+    }
+  </div>
+</Layout>

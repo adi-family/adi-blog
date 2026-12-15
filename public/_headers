@@ -1,0 +1,15 @@
+# Consumed by Cloudflare at deploy time — this file is not served.
+#
+# /_astro/* is content-hashed by the build, so a changed file is a changed URL and may be cached
+# forever. HTML is deliberately NOT listed: it keeps Cloudflare's default ETag revalidation so a
+# deploy is visible at once.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/media/*
+  Cache-Control: public, max-age=604800
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

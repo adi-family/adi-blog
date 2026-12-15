@@ -1,0 +1,21 @@
+---
+import { DOCS_URL, GITHUB_URL, HOME_URL, PRICING_URL, SITE_NAME, STORE_URL } from '~/site';
+---
+
+<footer class="foot">
+  <div class="c foot-in">
+    <p>
+      {SITE_NAME} is a static publication built from Markdown and MDX. No trackers, no runtime per
+      request — plain HTML served from the edge.
+    </p>
+    <nav aria-label="Footer">
+      <a href={HOME_URL}>ADI</a>
+      <a href={STORE_URL}>Store</a>
+      <a href={DOCS_URL}>Docs</a>
+      <a href={PRICING_URL}>Pricing</a>
+      <a href="/rss.xml">RSS</a>
+      <a href="/llms.txt">llms.txt</a>
+      <a href={GITHUB_URL}>GitHub</a>
+    </nav>
+  </div>
+</footer>

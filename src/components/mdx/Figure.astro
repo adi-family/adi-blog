@@ -1,0 +1,36 @@
+---
+// <Figure> for MDX articles (auto-provided via components/mdx/index.ts).
+//   <Figure src="/media/my-slug/diagram.webp" width={1600} height={900} alt="What it shows.">
+//     Optional caption with *emphasis* and [links](/other/).
+//   </Figure>
+interface Props {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+const { src, alt, width, height } = Astro.props;
+if (!src?.startsWith('/') || src.startsWith('//')) {
+  throw new Error(
+    `<Figure src="${src}">: src must be an absolute path under public/, e.g. /media/<slug>/figure.webp.`,
+  );
+}
+if (!alt?.trim()) {
+  throw new Error(`<Figure src="${src}">: alt is required — describe what the image shows.`);
+}
+if (!(width > 0) || !(height > 0)) {
+  throw new Error(`<Figure src="${src}">: width and height must be positive numbers.`);
+}
+
+const caption = Astro.slots.has('default')
+  ? (await Astro.slots.render('default'))
+      .trim()
+      .replace(/^<p>([\s\S]*)<\/p>$/, (whole, one) => (one.includes('<p>') ? whole : one))
+  : '';
+---
+
+<figure>
+  <img src={src} width={width} height={height} alt={alt} loading="lazy" decoding="async" />
+  {caption && <figcaption set:html={caption} />}
+</figure>

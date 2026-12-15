@@ -1,0 +1,14 @@
+---
+// Renders either a .md article's pre-finished HTML or an .mdx slot (<Content components={...} />)
+// passed through finishHtml so both share heading anchors, lazy images, and scrolling tables.
+import { finishHtml } from '~/blog/rules';
+
+interface Props {
+  /** Finished HTML for a .md article. When omitted, renders and finishes the default slot. */
+  html?: string;
+}
+
+const html = Astro.props.html || finishHtml(await Astro.slots.render('default'));
+---
+
+<div class="prose" set:html={html} />

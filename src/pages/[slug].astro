@@ -1,0 +1,153 @@
+---
+import { articles, relatedArticles, type Article } from '~/blog/posts';
+import { articleJsonLd, formatDate, isoDate } from '~/blog/rules';
+import ArticleBody from '~/components/ArticleBody.astro';
+import ArticleCard from '~/components/ArticleCard.astro';
+import Icon from '~/components/Icon.astro';
+import { mdxComponents } from '~/components/mdx';
+import Seo from '~/components/Seo.astro';
+import Layout from '~/layouts/Layout.astro';
+import { DEFAULT_AUTHOR, SITE_NAME } from '~/site';
+
+export async function getStaticPaths() {
+  const list = await articles();
+  return list.map((article) => ({
+    params: { slug: article.slug },
+    props: { article },
+  }));
+}
+
+interface Props {
+  article: Article;
+}
+
+const { article } = Astro.props;
+const { data } = article;
+const Content = article.Content;
+const related = await relatedArticles(article, 3);
+const toc = article.headings.filter((h) => h.depth === 2 || h.depth === 3);
+const author = data.author ?? DEFAULT_AUTHOR;
+---
+
+<Layout
+  title={`${data.title} — ${SITE_NAME}`}
+  description={data.description}
+  noindex={article.draft}
+>
+  <Seo
+    slot="head"
+    title={data.title}
+    description={data.description}
+    type="article"
+    publishedTime={isoDate(data.date)}
+    modifiedTime={isoDate(data.updated ?? data.date)}
+    image={data.image ? { url: data.image, alt: data.imageAlt ?? data.title } : undefined}
+    jsonLd={articleJsonLd({
+      slug: article.slug,
+      title: data.title,
+      description: data.description,
+      date: data.date,
+      updated: data.updated,
+      author: data.author,
+      tags: data.tags,
+      image: data.image,
+    })}
+  />
+
+  <article class="c post">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a href="/">
+        <Icon name="arrow-left" size={14} />
+        <span>All articles</span>
+      </a>
+    </nav>
+
+    <header class="post-head">
+      <div class="post-meta">
+        <time datetime={isoDate(data.date)}>{formatDate(data.date)}</time>
+        {
+          data.updated && (
+            <>
+              <span class="sep" aria-hidden="true">·</span>
+              <span>
+                Updated <time datetime={isoDate(data.updated)}>{formatDate(data.updated)}</time>
+              </span>
+            </>
+          )
+        }
+        <span class="sep" aria-hidden="true">·</span>
+        <span>{article.readingMinutes} min read</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>{author}</span>
+        {article.draft && <span class="pill pill-warn">Draft</span>}
+      </div>
+
+      <h1>{data.title}</h1>
+      <p class="lede">{data.description}</p>
+
+      {
+        data.tags.length > 0 && (
+          <ul class="post-tags" aria-label="Tags">
+            {data.tags.map((tag) => (
+              <li>
+                <a class="tag-link" href={`/tag/${tag}/`}>
+                  {tag}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </header>
+
+    {
+      data.image && (
+        <figure class="post-cover">
+          <img src={data.image} alt={data.imageAlt ?? data.title} decoding="async" />
+        </figure>
+      )
+    }
+
+    <div class="post-layout">
+      <div class="post-main">
+        {
+          Content ? (
+            <ArticleBody>
+              <Content components={mdxComponents} />
+            </ArticleBody>
+          ) : (
+            <ArticleBody html={article.html} />
+          )
+        }
+      </div>
+
+      {
+        toc.length >= 3 && (
+          <aside class="post-toc" aria-label="On this page">
+            <p class="toc-title">On this page</p>
+            <ol>
+              {toc.map((h) => (
+                <li class:list={{ 'toc-sub': h.depth === 3 }}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        )
+      }
+    </div>
+
+    {
+      related.length > 0 && (
+        <section class="related" aria-label="More articles">
+          <h2>More articles</h2>
+          <div class="grid">
+            {related.map((item) => (
+              <ArticleCard article={item} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </article>
+</Layout>

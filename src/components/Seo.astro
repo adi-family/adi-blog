@@ -1,0 +1,42 @@
+---
+import { absolute } from '~/blog/rules';
+import { SITE_NAME } from '~/site';
+
+interface Props {
+  title: string;
+  description: string;
+  type?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
+  image?: { url: string; alt: string };
+  jsonLd?: Record<string, unknown>;
+}
+
+const {
+  title,
+  description,
+  type = 'website',
+  publishedTime,
+  modifiedTime,
+  image,
+  jsonLd,
+} = Astro.props;
+const url = absolute(Astro.url.pathname);
+const imageUrl = image ? absolute(image.url) : undefined;
+const json = jsonLd && JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+---
+
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={SITE_NAME} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={url} />
+{type === 'article' && publishedTime && <meta property="article:published_time" content={publishedTime} />}
+{type === 'article' && modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+{imageUrl && <meta property="og:image" content={imageUrl} />}
+{image && <meta property="og:image:alt" content={image.alt} />}
+<meta name="twitter:card" content={imageUrl ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{imageUrl && <meta name="twitter:image" content={imageUrl} />}
+{json && <script is:inline type="application/ld+json" set:html={json} />}
