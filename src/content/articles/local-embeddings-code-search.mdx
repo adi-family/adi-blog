@@ -149,7 +149,7 @@ Even after removing stopwords and dialing the FTS weight down to `w=0.2`, fusing
 
 The reason is structural: `symbols_fts` only indexes `(name, description, doc_comment)`, **not function bodies**. On conceptual or natural-language queries, it injects high-rank partial keyword hits that displace stronger semantic matches. Hybrid search only pays off if lexical search is reserved for exact-identifier lookups or backed by a full-body BM25 index. We have not tested either of those yet.
 
-## Scope, limitations, and what we're shipping next
+## Scope, limitations, and what we shipped
 
 - **Sample size**: `adi-family` has 40 queries. Differences under roughly 0.1 MRR@10 between two models are not statistically reliable; the three-way tie at the top is the clearest example. The intervals in the leaderboard are 95% percentile bootstraps over queries. We did not compute intervals for CoSQA and AdvTest; with 500 queries each, gaps of 0.01 to 0.02 there (for example `embeddinggemma` vs. `qwen3-embedding-8b`) should also be read as ties.
 - **Paid comparison scope**: Paid baselines cover OpenAI (`text-embedding-3-small`, `text-embedding-3-large`) plus four frontier OpenRouter models: Mistral's dedicated code embedder (`mistralai/codestral-embed-2505`), Voyage AI's `mongodb/voyage-code-4`, Google's `google/gemini-embedding-001`, and `qwen/qwen3-embedding-8b`.
@@ -158,11 +158,11 @@ The reason is structural: `symbols_fts` only indexes `(name, description, doc_co
 - **Languages**: `adi-family` covers Rust and TypeScript; `CoSQA` and `AdvTest` are Python.
 - **`jina-v2-base-code` (Candle)**: Evaluated end-to-end through `adi-mono indexer` on `adi-family` (`0.496 MRR@10`), not on the 20.6k-doc Python public datasets.
 
-Based on these results, we're wiring three concrete changes into `adi-embeddings` and `adi-indexer`:
+Based on these results, all three changes are already shipped in [ADI v1.58.0](https://github.com/adi-family/mono/releases/tag/v1.58.0) ([`5365635b`](https://github.com/adi-family/mono/commit/5365635b)) and [ADI Enterprise v2026.40.0](https://github.com/adi-family/mono-enterprise/releases/tag/v2026.40.0):
 
-1. **Add `doc_prefix` and `query_prefix` to `EmbeddingBackendManifest`** (plus `Embedder::embed_query`) so asymmetric models like `embeddinggemma` and `qwen3-embedding` are called the way they were trained. That was worth +0.12 to +0.20 MRR@10 on our repo.
-2. **Exclude unit tests by default in semantic search (`--exclude-tests`)**, which removes 21.7% of the index and gets `embeddinggemma` to **100% Hit@5**.
-3. **Switch `OllamaEmbedder` to batched `/api/embed`** (`input: [...]`) instead of sequential `/api/embeddings` calls (~5–10× faster indexing).
+1. **`doc_prefix` and `query_prefix` on `EmbeddingBackendManifest`** (plus `Embedder::embed_query`) so asymmetric models like `embeddinggemma` and `qwen3-embedding` are called the way they were trained. That was worth +0.12 to +0.20 MRR@10 on our repo.
+2. **Default unit-test exclusion in semantic search (`--exclude-tests`)**, which removes 21.7% of the index and gets `embeddinggemma` to **100% Hit@5**.
+3. **Batched Ollama `/api/embed` in `OllamaEmbedder`** (`input: [...]`) instead of sequential `/api/embeddings` calls (~5–10× faster indexing).
 
 Everything (corpus extraction, the 40 rationale-documented queries, public dataset runners, ablations, and raw JSON dumps) lives under `experiment/code-search/` in `adi-family`:
 
