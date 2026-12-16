@@ -1,0 +1,1144 @@
+---
+interface Props {
+  chart: 'headline' | 'speed' | 'prefix' | 'heatmap' | 'cross' | 'ablations';
+}
+
+const { chart } = Astro.props;
+---
+
+<figure class="cs-chart" data-cs-chart={chart}>
+  {chart === 'headline' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">Retrieval leaderboard on adi-family (40 queries × 4,011 symbols)</div>
+          <div class="cs-sub">Whiskers show the 95% bootstrap interval over the 40 queries · hover a row for latency, index time and score separation</div>
+        </div>
+        <div class="cs-controls" data-role="metrics">
+          <button type="button" data-metric="mrr10" class="cs-btn is-active">MRR@10</button>
+          <button type="button" data-metric="hit1" class="cs-btn">Hit@1</button>
+          <button type="button" data-metric="hit5" class="cs-btn">Hit@5</button>
+          <button type="button" data-metric="hit10" class="cs-btn">Hit@10</button>
+          <button type="button" data-metric="ndcg10" class="cs-btn">NDCG@10</button>
+        </div>
+      </div>
+      <div class="cs-filters" data-role="filters">
+        <span class="cs-filter-label">Runtime:</span>
+        <button type="button" data-group="all" class="cs-pill is-active">All (17)</button>
+        <button type="button" data-group="ollama" class="cs-pill">Local Ollama (8)</button>
+        <button type="button" data-group="openrouter" class="cs-pill">OpenRouter (4)</button>
+        <button type="button" data-group="openai" class="cs-pill">OpenAI (2)</button>
+        <button type="button" data-group="baseline" class="cs-pill">Candle &amp; FTS5 (3)</button>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+      <div class="cs-legend">
+        <span><i class="cs-swatch sw-accent"></i>embeddinggemma + code prefix (local)</span>
+        <span><i class="cs-swatch sw-local"></i>Other local Ollama</span>
+        <span><i class="cs-swatch sw-cloud"></i>Paid, via OpenRouter</span>
+        <span><i class="cs-swatch sw-openai"></i>Paid, OpenAI API</span>
+        <span><i class="cs-swatch sw-warn"></i>Previous Candle default</span>
+        <span><i class="cs-swatch sw-fts"></i>SQLite FTS5</span>
+      </div>
+      <p class="cs-note">† Run without a query/document task type, so read these as a lower bound. ‡ Measured end-to-end through the <code>adi-mono indexer</code> CLI.</p>
+    </>
+  )}
+
+  {chart === 'speed' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">Speed vs. quality on adi-family</div>
+          <div class="cs-sub">Up and to the left is better · the stepped line is the Pareto frontier · both axes are log-scaled time</div>
+        </div>
+        <div class="cs-controls" data-role="axis">
+          <button type="button" data-x="latency" class="cs-btn is-active">Query latency (p50)</button>
+          <button type="button" data-x="index" class="cs-btn">Index time (4,011 symbols)</button>
+        </div>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+      <div class="cs-legend">
+        <span><i class="cs-swatch sw-accent"></i>embeddinggemma + code prefix</span>
+        <span><i class="cs-swatch sw-local"></i>Other local Ollama</span>
+        <span><i class="cs-swatch sw-cloud"></i>OpenRouter</span>
+        <span><i class="cs-swatch sw-openai"></i>OpenAI</span>
+        <span><i class="cs-swatch sw-hollow"></i>jina-v2 via CLI ‡ (includes process start and model load, so not comparable)</span>
+      </div>
+      <p class="cs-note">Cloud timings include the HTTPS round-trip from one laptop on one network; local timings are Ollama on Apple Silicon. † No task type sent.</p>
+    </>
+  )}
+
+  {chart === 'prefix' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">Same weights, raw text vs. the model's task prefix, on all three benchmarks</div>
+          <div class="cs-sub">Grey dot = raw, coloured dot = prefixed · blue tick = text-embedding-3-large on the same benchmark</div>
+        </div>
+        <div class="cs-controls" data-role="metric">
+          <button type="button" data-metric="mrr10" class="cs-btn is-active">MRR@10</button>
+          <button type="button" data-metric="ndcg10" class="cs-btn">NDCG@10</button>
+          <button type="button" data-metric="hit1" class="cs-btn">Hit@1</button>
+        </div>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+      <div class="cs-legend">
+        <span><i class="cs-swatch sw-dot sw-local"></i>Raw text</span>
+        <span><i class="cs-swatch sw-dot sw-ok"></i>Prefixed, better</span>
+        <span><i class="cs-swatch sw-dot sw-err"></i>Prefixed, worse</span>
+        <span><i class="cs-swatch sw-tick"></i>text-embedding-3-large</span>
+      </div>
+    </>
+  )}
+
+  {chart === 'heatmap' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">MRR@10 by query category (adi-family, 8 queries per category)</div>
+          <div class="cs-sub">Darker is better · click a column header to sort · each cell rests on 8 queries, so read patterns, not decimals</div>
+        </div>
+        <div class="cs-controls">
+          <button type="button" data-role="reset" class="cs-btn">Sorted: Overall</button>
+        </div>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+    </>
+  )}
+
+  {chart === 'cross' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">The same models on three benchmarks</div>
+          <div class="cs-sub">Same metric in every panel · #n is the rank within that benchmark · each panel is scaled to its own best score</div>
+        </div>
+        <div class="cs-controls" data-role="metric">
+          <button type="button" data-metric="mrr10" class="cs-btn is-active">MRR@10</button>
+          <button type="button" data-metric="ndcg10" class="cs-btn">NDCG@10</button>
+          <button type="button" data-metric="hit1" class="cs-btn">Hit@1</button>
+        </div>
+      </div>
+      <div class="cs-filters" data-role="sort">
+        <span class="cs-filter-label">Sort by:</span>
+        <button type="button" data-sort="avg" class="cs-pill is-active">Average rank</button>
+        <button type="button" data-sort="adi" class="cs-pill">adi-family</button>
+        <button type="button" data-sort="cosqa" class="cs-pill">CoSQA</button>
+        <button type="button" data-sort="adv" class="cs-pill">AdvTest</button>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+      <div class="cs-legend">
+        <span><i class="cs-swatch sw-accent"></i>embeddinggemma + code prefix (local)</span>
+        <span><i class="cs-swatch sw-local"></i>Other local Ollama</span>
+        <span><i class="cs-swatch sw-cloud"></i>Paid, via OpenRouter</span>
+        <span><i class="cs-swatch sw-openai"></i>Paid, OpenAI API</span>
+        <span><i class="cs-swatch sw-fts"></i>SQLite FTS5</span>
+      </div>
+      <p class="cs-note">adi-family: 40 queries × 4,011 Rust/TS symbols. CoSQA: 500 × 20,604 Python functions. AdvTest: 500 × 5,000 anonymized Python functions. gemini-embedding-001 was not run on CoSQA, so it is shown unranked. † No task type sent.</p>
+    </>
+  )}
+
+  {chart === 'ablations' && (
+    <>
+      <div class="cs-head">
+        <div>
+          <div class="cs-title">Two pipeline changes, measured as change in score per model</div>
+          <div class="cs-sub">Both panels share one scale · the hybrid bars compare against vector-only search with tests already excluded</div>
+        </div>
+        <div class="cs-controls" data-role="metric">
+          <button type="button" data-metric="mrr10" class="cs-btn is-active">MRR@10</button>
+          <button type="button" data-metric="hit1" class="cs-btn">Hit@1</button>
+          <button type="button" data-metric="hit5" class="cs-btn">Hit@5</button>
+          <button type="button" data-metric="hit10" class="cs-btn">Hit@10</button>
+          <button type="button" data-metric="ndcg10" class="cs-btn">NDCG@10</button>
+        </div>
+      </div>
+      <div class="cs-canvas" data-role="canvas"></div>
+      <div class="cs-legend">
+        <span><i class="cs-swatch sw-ok"></i>Score went up</span>
+        <span><i class="cs-swatch sw-err"></i>Score went down</span>
+        <span><i class="cs-swatch sw-err sw-faded"></i>Lighter bar = heavier lexical weight (w = 0.5)</span>
+      </div>
+      <p class="cs-note">870 of 4,011 symbols (21.7%) are unit tests. Hybrid = Reciprocal Rank Fusion (k = 60) of the vector ranking with stopword-filtered, OR-tokenized FTS5 over name, description and doc comment. † No task type sent.</p>
+    </>
+  )}
+</figure>
+
+<script>
+  // Runs once per page even when <CodeSearchChart> is used multiple times.
+  // Every number below is copied from experiment/code-search/results*.json.
+  // The `ci` pairs are 95% percentile-bootstrap intervals (10,000 resamples of
+  // the 40 per-query scores in results.json); nothing was re-run to get them.
+  type MetricKey = 'mrr10' | 'hit1' | 'hit5' | 'hit10' | 'ndcg10';
+  type Score = { mrr10: number; ndcg10: number; hit1: number };
+  type ScoreKey = keyof Score;
+  type AblScore = Record<MetricKey, number>;
+  type VariantKey = 'baseline' | 'noTests' | 'rrf' | 'rrfNoT' | 'rrf5NoT';
+  type CatKey = 'conceptual' | 'mechanism' | 'nl' | 'typescript' | 'error';
+  interface MainRow {
+    id: string;
+    name: string;
+    group: 'ollama' | 'openrouter' | 'openai' | 'baseline';
+    dims: number | null;
+    mrr10: number; hit1: number; hit5: number; hit10: number; ndcg10: number;
+    ci: Record<MetricKey, number[]>;
+    sep: number | null;
+    idx_s: number | null;
+    p50_ms: number;
+    p95_ms: number;
+    cats: Record<CatKey, number>;
+    winner?: boolean;
+    isCandle?: boolean;
+    isFts?: boolean;
+  }
+
+const MAIN_DATA: MainRow[] = [
+  {"id": "codestral-embed", "name": "codestral-embed-2505", "group": "openrouter", "dims": 1536, "mrr10": 0.8488, "hit1": 0.775, "hit5": 0.95, "hit10": 0.975, "ndcg10": 0.8113, "ci": {"mrr10": [0.752, 0.933], "hit1": [0.65, 0.9], "hit5": [0.875, 1.0], "hit10": [0.925, 1.0], "ndcg10": [0.725, 0.89]}, "sep": 0.292, "idx_s": 96.7, "p50_ms": 525, "p95_ms": 753, "cats": {"conceptual": 0.781, "error": 0.938, "mechanism": 0.708, "nl": 0.917, "typescript": 0.9}},
+  {"id": "embeddinggemma-prefix", "name": "embeddinggemma (code prefix)", "group": "ollama", "dims": 768, "mrr10": 0.8044, "hit1": 0.675, "hit5": 0.95, "hit10": 1.0, "ndcg10": 0.7522, "ci": {"mrr10": [0.71, 0.891], "hit1": [0.525, 0.825], "hit5": [0.875, 1.0], "hit10": [1.0, 1.0], "ndcg10": [0.672, 0.829]}, "sep": 0.302, "idx_s": 67.3, "p50_ms": 105, "p95_ms": 108, "cats": {"conceptual": 0.83, "error": 0.875, "mechanism": 0.713, "nl": 0.812, "typescript": 0.792}, "winner": true},
+  {"id": "qwen3-8b-instruct", "name": "qwen3-embedding-8b (instruct)", "group": "openrouter", "dims": 4096, "mrr10": 0.7792, "hit1": 0.675, "hit5": 0.95, "hit10": 0.975, "ndcg10": 0.7562, "ci": {"mrr10": [0.673, 0.877], "hit1": [0.525, 0.825], "hit5": [0.875, 1.0], "hit10": [0.925, 1.0], "ndcg10": [0.669, 0.838]}, "sep": 0.421, "idx_s": 427.9, "p50_ms": 785, "p95_ms": 5636, "cats": {"conceptual": 0.688, "error": 0.875, "mechanism": 0.729, "nl": 0.812, "typescript": 0.792}},
+  {"id": "qwen3-0.6b-instruct", "name": "qwen3-embedding:0.6b (instruct)", "group": "ollama", "dims": 1024, "mrr10": 0.7072, "hit1": 0.575, "hit5": 0.875, "hit10": 0.95, "ndcg10": 0.6853, "ci": {"mrr10": [0.59, 0.815], "hit1": [0.425, 0.725], "hit5": [0.775, 0.975], "hit10": [0.875, 1.0], "ndcg10": [0.583, 0.783]}, "sep": 0.367, "idx_s": 139.3, "p50_ms": 100, "p95_ms": 106, "cats": {"conceptual": 0.604, "error": 0.792, "mechanism": 0.696, "nl": 0.6, "typescript": 0.844}},
+  {"id": "nomic-prefix", "name": "nomic-embed-text (prefixed)", "group": "ollama", "dims": 768, "mrr10": 0.6967, "hit1": 0.55, "hit5": 0.875, "hit10": 0.975, "ndcg10": 0.6662, "ci": {"mrr10": [0.584, 0.803], "hit1": [0.4, 0.7], "hit5": [0.775, 0.975], "hit10": [0.925, 1.0], "ndcg10": [0.569, 0.759]}, "sep": 0.191, "idx_s": 41.9, "p50_ms": 23, "p95_ms": 27, "cats": {"conceptual": 0.781, "error": 0.828, "mechanism": 0.646, "nl": 0.622, "typescript": 0.606}},
+  {"id": "embeddinggemma", "name": "embeddinggemma (raw)", "group": "ollama", "dims": 768, "mrr10": 0.6823, "hit1": 0.525, "hit5": 0.875, "hit10": 0.975, "ndcg10": 0.6742, "ci": {"mrr10": [0.572, 0.79], "hit1": [0.375, 0.675], "hit5": [0.775, 0.975], "hit10": [0.925, 1.0], "ndcg10": [0.584, 0.761]}, "sep": 0.263, "idx_s": 76.7, "p50_ms": 104, "p95_ms": 116, "cats": {"conceptual": 0.812, "error": 0.812, "mechanism": 0.668, "nl": 0.587, "typescript": 0.532}},
+  {"id": "openai-large", "name": "text-embedding-3-large", "group": "openai", "dims": 3072, "mrr10": 0.6117, "hit1": 0.5, "hit5": 0.75, "hit10": 0.85, "ndcg10": 0.5727, "ci": {"mrr10": [0.483, 0.736], "hit1": [0.35, 0.65], "hit5": [0.6, 0.875], "hit10": [0.725, 0.95], "ndcg10": [0.462, 0.684]}, "sep": 0.307, "idx_s": 60.7, "p50_ms": 312, "p95_ms": 694, "cats": {"conceptual": 0.703, "error": 0.492, "mechanism": 0.464, "nl": 0.588, "typescript": 0.812}},
+  {"id": "bge-m3", "name": "bge-m3 (raw)", "group": "ollama", "dims": 1024, "mrr10": 0.5994, "hit1": 0.425, "hit5": 0.85, "hit10": 0.9, "ndcg10": 0.5813, "ci": {"mrr10": [0.484, 0.712], "hit1": [0.275, 0.575], "hit5": [0.725, 0.95], "hit10": [0.8, 0.975], "ndcg10": [0.481, 0.684]}, "sep": 0.189, "idx_s": 129.5, "p50_ms": 143, "p95_ms": 152, "cats": {"conceptual": 0.552, "error": 0.635, "mechanism": 0.594, "nl": 0.615, "typescript": 0.601}},
+  {"id": "gemini-embedding-001", "name": "gemini-embedding-001 \u2020", "group": "openrouter", "dims": 3072, "mrr10": 0.5869, "hit1": 0.425, "hit5": 0.8, "hit10": 0.925, "ndcg10": 0.5897, "ci": {"mrr10": [0.465, 0.704], "hit1": [0.275, 0.575], "hit5": [0.675, 0.925], "hit10": [0.825, 1.0], "ndcg10": [0.484, 0.693]}, "sep": 0.172, "idx_s": 241.5, "p50_ms": 992, "p95_ms": 1167, "cats": {"conceptual": 0.434, "error": 0.698, "mechanism": 0.589, "nl": 0.484, "typescript": 0.729}},
+  {"id": "mxbai", "name": "mxbai-embed-large (raw)", "group": "ollama", "dims": 1024, "mrr10": 0.5811, "hit1": 0.425, "hit5": 0.775, "hit10": 0.85, "ndcg10": 0.5557, "ci": {"mrr10": [0.46, 0.698], "hit1": [0.275, 0.575], "hit5": [0.65, 0.9], "hit10": [0.725, 0.95], "ndcg10": [0.451, 0.661]}, "sep": 0.221, "idx_s": 99.6, "p50_ms": 29, "p95_ms": 33, "cats": {"conceptual": 0.523, "error": 0.792, "mechanism": 0.497, "nl": 0.531, "typescript": 0.562}},
+  {"id": "qwen3-0.6b", "name": "qwen3-embedding:0.6b (raw)", "group": "ollama", "dims": 1024, "mrr10": 0.5758, "hit1": 0.4, "hit5": 0.775, "hit10": 0.85, "ndcg10": 0.576, "ci": {"mrr10": [0.456, 0.693], "hit1": [0.25, 0.55], "hit5": [0.65, 0.9], "hit10": [0.725, 0.95], "ndcg10": [0.471, 0.679]}, "sep": 0.322, "idx_s": 139.3, "p50_ms": 97, "p95_ms": 102, "cats": {"conceptual": 0.667, "error": 0.562, "mechanism": 0.521, "nl": 0.417, "typescript": 0.713}},
+  {"id": "openai-small", "name": "text-embedding-3-small", "group": "openai", "dims": 1536, "mrr10": 0.5393, "hit1": 0.325, "hit5": 0.8, "hit10": 0.9, "ndcg10": 0.5488, "ci": {"mrr10": [0.428, 0.65], "hit1": [0.175, 0.475], "hit5": [0.675, 0.925], "hit10": [0.8, 0.975], "ndcg10": [0.448, 0.653]}, "sep": 0.307, "idx_s": 37.1, "p50_ms": 264, "p95_ms": 323, "cats": {"conceptual": 0.408, "error": 0.612, "mechanism": 0.504, "nl": 0.492, "typescript": 0.68}},
+  {"id": "nomic", "name": "nomic-embed-text (raw)", "group": "ollama", "dims": 768, "mrr10": 0.5009, "hit1": 0.35, "hit5": 0.725, "hit10": 0.825, "ndcg10": 0.505, "ci": {"mrr10": [0.383, 0.621], "hit1": [0.2, 0.5], "hit5": [0.575, 0.85], "hit10": [0.7, 0.925], "ndcg10": [0.394, 0.619]}, "sep": 0.194, "idx_s": 42.0, "p50_ms": 24, "p95_ms": 40, "cats": {"conceptual": 0.404, "error": 0.75, "mechanism": 0.554, "nl": 0.601, "typescript": 0.195}},
+  {"id": "candle", "name": "jina-v2-base-code (Candle) \u2021", "group": "baseline", "dims": 768, "mrr10": 0.4961, "hit1": 0.375, "hit5": 0.675, "hit10": 0.75, "ndcg10": 0.4754, "ci": {"mrr10": [0.368, 0.629], "hit1": [0.225, 0.525], "hit5": [0.525, 0.825], "hit10": [0.6, 0.875], "ndcg10": [0.364, 0.584]}, "sep": null, "idx_s": 151.2, "p50_ms": 721, "p95_ms": 764, "cats": {"conceptual": 0.518, "error": 0.375, "mechanism": 0.583, "nl": 0.223, "typescript": 0.781}, "isCandle": true},
+  {"id": "voyage-code-4", "name": "voyage-code-4 \u2020", "group": "openrouter", "dims": 1024, "mrr10": 0.4958, "hit1": 0.425, "hit5": 0.6, "hit10": 0.675, "ndcg10": 0.4803, "ci": {"mrr10": [0.354, 0.631], "hit1": [0.275, 0.575], "hit5": [0.45, 0.75], "hit10": [0.525, 0.825], "ndcg10": [0.352, 0.607]}, "sep": 0.29, "idx_s": 80.0, "p50_ms": 377, "p95_ms": 517, "cats": {"conceptual": 0.198, "error": 0.469, "mechanism": 0.5, "nl": 0.438, "typescript": 0.875}},
+  {"id": "fts5-or", "name": "SQLite FTS5 (OR-tokenized)", "group": "baseline", "dims": null, "mrr10": 0.3181, "hit1": 0.2, "hit5": 0.425, "hit10": 0.575, "ndcg10": 0.3466, "ci": {"mrr10": [0.203, 0.442], "hit1": [0.075, 0.325], "hit5": [0.275, 0.575], "hit10": [0.425, 0.725], "ndcg10": [0.232, 0.466]}, "sep": null, "idx_s": null, "p50_ms": 1.2, "p95_ms": 1.7, "cats": {"conceptual": 0.264, "error": 0.276, "mechanism": 0.411, "nl": 0.576, "typescript": 0.062}, "isFts": true},
+  {"id": "fts5", "name": "SQLite FTS5 (strict AND)", "group": "baseline", "dims": null, "mrr10": 0.0, "hit1": 0.0, "hit5": 0.0, "hit10": 0.0, "ndcg10": 0.0, "ci": {"mrr10": [0.0, 0.0], "hit1": [0.0, 0.0], "hit5": [0.0, 0.0], "hit10": [0.0, 0.0], "ndcg10": [0.0, 0.0]}, "sep": null, "idx_s": null, "p50_ms": 0.1, "p95_ms": 0.2, "cats": {"conceptual": 0.0, "error": 0.0, "mechanism": 0.0, "nl": 0.0, "typescript": 0.0}, "isFts": true},
+];
+
+const PUBLIC_DATA: Record<string, { cosqa?: Score; advtest?: Score }> = {
+  'fts5-or': {"cosqa": {"mrr10": 0.0986, "ndcg10": 0.1442, "hit1": 0.046}, "advtest": {"mrr10": 0.3462, "ndcg10": 0.373, "hit1": 0.296}},
+  'embeddinggemma-prefix': {"cosqa": {"mrr10": 0.3198, "ndcg10": 0.4189, "hit1": 0.166}, "advtest": {"mrr10": 0.8773, "ndcg10": 0.8971, "hit1": 0.834}},
+  'embeddinggemma': {"cosqa": {"mrr10": 0.2723, "ndcg10": 0.3621, "hit1": 0.142}, "advtest": {"mrr10": 0.8517, "ndcg10": 0.8704, "hit1": 0.808}},
+  'qwen3-0.6b-instruct': {"cosqa": {"mrr10": 0.2801, "ndcg10": 0.3605, "hit1": 0.164}, "advtest": {"mrr10": 0.7637, "ndcg10": 0.7923, "hit1": 0.696}},
+  'qwen3-0.6b': {"cosqa": {"mrr10": 0.2813, "ndcg10": 0.3608, "hit1": 0.16}, "advtest": {"mrr10": 0.7565, "ndcg10": 0.7848, "hit1": 0.692}},
+  'nomic-prefix': {"cosqa": {"mrr10": 0.1977, "ndcg10": 0.2547, "hit1": 0.114}, "advtest": {"mrr10": 0.5094, "ndcg10": 0.5481, "hit1": 0.432}},
+  'nomic': {"cosqa": {"mrr10": 0.2074, "ndcg10": 0.2673, "hit1": 0.12}, "advtest": {"mrr10": 0.4897, "ndcg10": 0.528, "hit1": 0.408}},
+  'bge-m3': {"cosqa": {"mrr10": 0.1986, "ndcg10": 0.2667, "hit1": 0.104}, "advtest": {"mrr10": 0.4949, "ndcg10": 0.5326, "hit1": 0.422}},
+  'mxbai': {"cosqa": {"mrr10": 0.2671, "ndcg10": 0.3388, "hit1": 0.162}, "advtest": {"mrr10": 0.577, "ndcg10": 0.6124, "hit1": 0.502}},
+  'openai-small': {"cosqa": {"mrr10": 0.2296, "ndcg10": 0.2939, "hit1": 0.14}, "advtest": {"mrr10": 0.6273, "ndcg10": 0.664, "hit1": 0.554}},
+  'openai-large': {"cosqa": {"mrr10": 0.2297, "ndcg10": 0.2992, "hit1": 0.128}, "advtest": {"mrr10": 0.7552, "ndcg10": 0.7906, "hit1": 0.672}},
+  'codestral-embed': {"cosqa": {"mrr10": 0.2473, "ndcg10": 0.3246, "hit1": 0.142}, "advtest": {"mrr10": 0.9, "ndcg10": 0.9166, "hit1": 0.86}},
+  'qwen3-8b-instruct': {"cosqa": {"mrr10": 0.3506, "ndcg10": 0.434, "hit1": 0.216}, "advtest": {"mrr10": 0.8715, "ndcg10": 0.8919, "hit1": 0.82}},
+  'voyage-code-4': {"cosqa": {"mrr10": 0.2423, "ndcg10": 0.3113, "hit1": 0.134}, "advtest": {"mrr10": 0.8287, "ndcg10": 0.8536, "hit1": 0.77}},
+  'gemini-embedding-001': {"advtest": {"mrr10": 0.8717, "ndcg10": 0.8915, "hit1": 0.822}},
+};
+
+const ABLATION_DATA: Record<string, Record<VariantKey, AblScore>> = {
+  'embeddinggemma-prefix': {
+    baseline: {"mrr10": 0.8044, "hit1": 0.675, "hit5": 0.95, "hit10": 1.0, "ndcg10": 0.7522},
+    noTests: {"mrr10": 0.8508, "hit1": 0.75, "hit5": 1.0, "hit10": 1.0, "ndcg10": 0.8091},
+    rrf: {"mrr10": 0.6552, "hit1": 0.475, "hit5": 0.925, "hit10": 1.0, "ndcg10": 0.6648},
+    rrfNoT: {"mrr10": 0.6961, "hit1": 0.575, "hit5": 0.95, "hit10": 0.975, "ndcg10": 0.6949},
+    rrf5NoT: {"mrr10": 0.6384, "hit1": 0.55, "hit5": 0.75, "hit10": 0.875, "ndcg10": 0.6052},
+  },
+  'codestral-embed': {
+    baseline: {"mrr10": 0.8488, "hit1": 0.775, "hit5": 0.95, "hit10": 0.975, "ndcg10": 0.8113},
+    noTests: {"mrr10": 0.8808, "hit1": 0.825, "hit5": 0.975, "hit10": 0.975, "ndcg10": 0.832},
+    rrf: {"mrr10": 0.6688, "hit1": 0.525, "hit5": 0.875, "hit10": 0.975, "ndcg10": 0.691},
+    rrfNoT: {"mrr10": 0.7097, "hit1": 0.6, "hit5": 0.9, "hit10": 0.975, "ndcg10": 0.721},
+    rrf5NoT: {"mrr10": 0.6125, "hit1": 0.525, "hit5": 0.75, "hit10": 0.9, "ndcg10": 0.6092},
+  },
+  'voyage-code-4': {
+    baseline: {"mrr10": 0.4958, "hit1": 0.425, "hit5": 0.6, "hit10": 0.675, "ndcg10": 0.4803},
+    noTests: {"mrr10": 0.5107, "hit1": 0.425, "hit5": 0.675, "hit10": 0.7, "ndcg10": 0.5042},
+    rrf: {"mrr10": 0.4607, "hit1": 0.35, "hit5": 0.625, "hit10": 0.75, "ndcg10": 0.4749},
+    rrfNoT: {"mrr10": 0.4982, "hit1": 0.4, "hit5": 0.675, "hit10": 0.75, "ndcg10": 0.4982},
+    rrf5NoT: {"mrr10": 0.5043, "hit1": 0.45, "hit5": 0.575, "hit10": 0.7, "ndcg10": 0.4863},
+  },
+  'gemini-embedding-001': {
+    baseline: {"mrr10": 0.5869, "hit1": 0.425, "hit5": 0.8, "hit10": 0.925, "ndcg10": 0.5897},
+    noTests: {"mrr10": 0.7432, "hit1": 0.625, "hit5": 0.9, "hit10": 0.95, "ndcg10": 0.7109},
+    rrf: {"mrr10": 0.4824, "hit1": 0.275, "hit5": 0.8, "hit10": 0.9, "ndcg10": 0.5045},
+    rrfNoT: {"mrr10": 0.6207, "hit1": 0.475, "hit5": 0.875, "hit10": 0.95, "ndcg10": 0.613},
+    rrf5NoT: {"mrr10": 0.5267, "hit1": 0.375, "hit5": 0.75, "hit10": 0.9, "ndcg10": 0.5399},
+  },
+  'qwen3-8b-instruct': {
+    baseline: {"mrr10": 0.7779, "hit1": 0.675, "hit5": 0.95, "hit10": 0.975, "ndcg10": 0.7551},
+    noTests: {"mrr10": 0.8479, "hit1": 0.75, "hit5": 0.975, "hit10": 1.0, "ndcg10": 0.8276},
+    rrf: {"mrr10": 0.5957, "hit1": 0.4, "hit5": 0.9, "hit10": 0.975, "ndcg10": 0.6252},
+    rrfNoT: {"mrr10": 0.6585, "hit1": 0.5, "hit5": 0.925, "hit10": 1.0, "ndcg10": 0.6782},
+    rrf5NoT: {"mrr10": 0.588, "hit1": 0.475, "hit5": 0.7, "hit10": 0.875, "ndcg10": 0.5742},
+  },
+  'qwen3-0.6b-instruct': {
+    baseline: {"mrr10": 0.7072, "hit1": 0.575, "hit5": 0.875, "hit10": 0.95, "ndcg10": 0.6853},
+    noTests: {"mrr10": 0.7559, "hit1": 0.6, "hit5": 0.925, "hit10": 1.0, "ndcg10": 0.7378},
+    rrf: {"mrr10": 0.5436, "hit1": 0.35, "hit5": 0.8, "hit10": 0.95, "ndcg10": 0.5684},
+    rrfNoT: {"mrr10": 0.6205, "hit1": 0.45, "hit5": 0.875, "hit10": 1.0, "ndcg10": 0.6295},
+    rrf5NoT: {"mrr10": 0.5428, "hit1": 0.4, "hit5": 0.675, "hit10": 0.85, "ndcg10": 0.5392},
+  },
+  'nomic-prefix': {
+    baseline: {"mrr10": 0.6967, "hit1": 0.55, "hit5": 0.875, "hit10": 0.975, "ndcg10": 0.6662},
+    noTests: {"mrr10": 0.7548, "hit1": 0.625, "hit5": 0.9, "hit10": 0.95, "ndcg10": 0.7066},
+    rrf: {"mrr10": 0.5463, "hit1": 0.35, "hit5": 0.75, "hit10": 0.925, "ndcg10": 0.5489},
+    rrfNoT: {"mrr10": 0.5801, "hit1": 0.375, "hit5": 0.8, "hit10": 0.95, "ndcg10": 0.585},
+    rrf5NoT: {"mrr10": 0.5118, "hit1": 0.35, "hit5": 0.675, "hit10": 0.85, "ndcg10": 0.5152},
+  },
+  'openai-large': {
+    baseline: {"mrr10": 0.6117, "hit1": 0.5, "hit5": 0.75, "hit10": 0.85, "ndcg10": 0.5727},
+    noTests: {"mrr10": 0.7332, "hit1": 0.65, "hit5": 0.825, "hit10": 0.925, "ndcg10": 0.6918},
+    rrf: {"mrr10": 0.4875, "hit1": 0.325, "hit5": 0.75, "hit10": 0.85, "ndcg10": 0.5012},
+    rrfNoT: {"mrr10": 0.6057, "hit1": 0.5, "hit5": 0.775, "hit10": 0.9, "ndcg10": 0.5991},
+    rrf5NoT: {"mrr10": 0.5326, "hit1": 0.425, "hit5": 0.625, "hit10": 0.85, "ndcg10": 0.5352},
+  },
+};
+
+
+  const byId = (id: string) => MAIN_DATA.find((d) => d.id === id)!;
+
+  // Shared floating tooltip
+  let tip = document.getElementById('cs-tooltip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'cs-tooltip';
+    tip.className = 'cs-tooltip';
+    document.body.appendChild(tip);
+  }
+  const showTip = (e: MouseEvent, html: string) => {
+    tip!.innerHTML = html;
+    tip!.classList.add('is-visible');
+    moveTip(e);
+  };
+  const moveTip = (e: MouseEvent) => {
+    const pad = 14;
+    const rect = tip!.getBoundingClientRect();
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+    tip!.style.left = Math.max(8, x) + 'px';
+    tip!.style.top = Math.max(8, y) + 'px';
+  };
+  const hideTip = () => tip!.classList.remove('is-visible');
+
+  const COL_ACCENT = 'var(--accent)';
+  const COL_CLOUD = '#6B46C1';
+  const COL_OPENAI = '#2B6CB0';
+  const COL_LOCAL = '#7A756D';
+  const COL_WARN = '#C98A1C';
+  const COL_OK = '#2E8B57';
+  const COL_ERR = '#C53B3B';
+  const COL_FTS = '#B5B0A8';
+  const INK = 'var(--ink)';
+  const INK2 = 'var(--ink-2)';
+  const INK3 = 'var(--ink-3)';
+  const SURFACE = 'var(--bg-raise)';
+
+  const colorMain = (d: MainRow) =>
+    d.winner ? COL_ACCENT : d.group === 'openrouter' ? COL_CLOUD : d.group === 'openai' ? COL_OPENAI : d.isCandle ? COL_WARN : d.isFts ? COL_FTS : COL_LOCAL;
+
+  const isPctMetric = (m: string) => m.startsWith('hit');
+  // Hit rates over 40 queries move in 2.5-point steps, so keep the half point.
+  const pct = (v: number) => {
+    const p = Math.round(v * 1000) / 10;
+    return (Number.isInteger(p) ? p.toFixed(0) : p.toFixed(1)) + '%';
+  };
+  const fmt = (m: string, v: number) => (isPctMetric(m) ? pct(v) : v.toFixed(3));
+  const fmtDelta = (m: string, d: number) => {
+    const sign = d > 0 ? '+' : d < 0 ? '−' : '±';
+    const a = Math.abs(d);
+    if (isPctMetric(m)) {
+      const p = Math.round(a * 1000) / 10;
+      return sign + (Number.isInteger(p) ? p.toFixed(0) : p.toFixed(1)) + 'pp';
+    }
+    return sign + a.toFixed(3);
+  };
+  const METRIC_LABEL: Record<string, string> = { mrr10: 'MRR@10', hit1: 'Hit@1', hit5: 'Hit@5', hit10: 'Hit@10', ndcg10: 'NDCG@10' };
+  const ms = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + ' s' : v + ' ms');
+
+  const setActive = (wrap: Element | null, attr: string, val: string) => {
+    wrap?.querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('is-active', (b as HTMLElement).dataset[attr] === val);
+    });
+  };
+
+  // Mount each chart block
+  document.querySelectorAll<HTMLElement>('[data-cs-chart]').forEach((root) => {
+    const kind = root.dataset.csChart;
+    const canvas = root.querySelector<HTMLElement>('[data-role="canvas"]')!;
+
+    /* ------------------------------------------------------------------ */
+    /* 1. Leaderboard: sorted bars with 95% bootstrap whiskers             */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'headline') {
+      let metric: MetricKey = 'mrr10';
+      let group = 'all';
+
+      const draw = () => {
+        const items = MAIN_DATA.filter((d) => group === 'all' || d.group === group)
+          .slice()
+          .sort((a, b) => b[metric] - a[metric]);
+        const labelW = 222, plotW = 380, rightW = 78;
+        const W = labelW + plotW + rightW;
+        const rowH = 29, padTop = 8, padBot = 26;
+        const H = padTop + items.length * rowH + padBot;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="${METRIC_LABEL[metric]} per retrieval configuration on adi-family">`;
+        [0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach((t) => {
+          const x = labelW + t * plotW;
+          svg += `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${H - padBot}" stroke="var(--line)" stroke-width="1"/>`;
+          svg += `<text x="${x}" y="${H - 7}" text-anchor="middle" fill="${INK3}" font-size="11.5">${isPctMetric(metric) ? Math.round(t * 100) + '%' : t.toFixed(1)}</text>`;
+        });
+
+        items.forEach((d, i) => {
+          const y = padTop + i * rowH;
+          const cy = y + rowH / 2;
+          const v = d[metric];
+          const [lo, hi] = d.ci[metric];
+          const bw = Math.max(0, v * plotW);
+          const hasCi = hi > lo;
+          const xLo = labelW + lo * plotW, xHi = labelW + hi * plotW;
+          const labelX = labelW + Math.max(bw, hasCi ? hi * plotW : 0) + 7;
+          svg += `<g class="cs-row" data-id="${d.id}">
+            <rect class="cs-row-bg" x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>
+            <text x="${labelW - 10}" y="${cy + 4}" text-anchor="end" font-size="12" font-weight="${d.winner ? '600' : '400'}" fill="${d.winner ? INK : INK2}">${d.name}</text>
+            <rect x="${labelW}" y="${y + 6}" width="${bw}" height="${rowH - 12}" rx="3" fill="${colorMain(d)}"/>`;
+          if (hasCi) {
+            svg += `<line x1="${xLo}" y1="${cy}" x2="${xHi}" y2="${cy}" stroke="${SURFACE}" stroke-width="4" stroke-opacity="0.85"/>
+            <path d="M${xLo},${cy - 4}V${cy + 4}M${xLo},${cy}H${xHi}M${xHi},${cy - 4}V${cy + 4}" stroke="${INK}" stroke-width="1.25" fill="none"/>`;
+          }
+          svg += `<text x="${labelX}" y="${cy + 4}" font-size="12" font-weight="${d.winner ? '600' : '500'}" fill="${d.winner ? INK : INK2}">${fmt(metric, v)}</text>
+          </g>`;
+        });
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-row').forEach((row) => {
+          const d = byId(row.dataset.id!);
+          row.addEventListener('mouseenter', (e) => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'var(--bg-hover)');
+            const [lo, hi] = d.ci[metric];
+            showTip(e, `
+              <div class="cs-tip-title">${d.name}</div>
+              <div class="cs-tip-grid">
+                <span>MRR@10</span><strong>${d.mrr10.toFixed(3)}</strong>
+                <span>Hit@1 / @5 / @10</span><strong>${pct(d.hit1)} / ${pct(d.hit5)} / ${pct(d.hit10)}</strong>
+                <span>NDCG@10</span><strong>${d.ndcg10.toFixed(3)}</strong>
+                <span>95% CI (${METRIC_LABEL[metric]})</span><strong>${hi > lo ? fmt(metric, lo) + ' – ' + fmt(metric, hi) : '—'}</strong>
+                <span>Dimensions</span><strong>${d.dims ?? '—'}</strong>
+                <span>Query p50 / p95</span><strong>${ms(d.p50_ms)} / ${ms(d.p95_ms)}</strong>
+                <span>Index 4,011 symbols</span><strong>${d.idx_s !== null && !d.isFts ? d.idx_s + ' s' : '—'}</strong>
+                <span>Separation (Δcos)</span><strong>${d.sep !== null ? '+' + d.sep.toFixed(3) : '—'}</strong>
+              </div>
+            `);
+          });
+          row.addEventListener('mousemove', moveTip);
+          row.addEventListener('mouseleave', () => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'transparent');
+            hideTip();
+          });
+        });
+
+        setActive(root.querySelector('[data-role="metrics"]'), 'metric', metric);
+        setActive(root.querySelector('[data-role="filters"]'), 'group', group);
+      };
+
+      root.querySelector('[data-role="metrics"]')?.addEventListener('click', (e) => {
+        const m = (e.target as HTMLElement).dataset.metric as MetricKey | undefined;
+        if (m) { metric = m; draw(); }
+      });
+      root.querySelector('[data-role="filters"]')?.addEventListener('click', (e) => {
+        const g = (e.target as HTMLElement).dataset.group;
+        if (g) { group = g; draw(); }
+      });
+      draw();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 2. Speed vs quality: scatter with a computed, stepped frontier      */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'speed') {
+      let axis: 'latency' | 'index' = 'latency';
+      const pts = MAIN_DATA.filter((d) => !d.isFts);
+
+      type Lbl = { dx: number; dy: number; anchor: 'start' | 'end'; text: string };
+      const L = (text: string, side: 'l' | 'r' | 'b', dy = 4): Lbl =>
+        side === 'b' ? { text, anchor: 'start', dx: -5, dy: 19 } : { text, anchor: side === 'l' ? 'end' : 'start', dx: side === 'l' ? -11 : 11, dy };
+      const LABELS: Record<'latency' | 'index', Record<string, Lbl>> = {
+        latency: {
+          'codestral-embed': L('codestral-embed-2505', 'l'),
+          'embeddinggemma-prefix': L('embeddinggemma (prefix)', 'l'),
+          'qwen3-8b-instruct': L('qwen3-8b', 'r'),
+          'qwen3-0.6b-instruct': L('qwen3-0.6b (instruct)', 'l', -6),
+          'embeddinggemma': L('embeddinggemma (raw)', 'r', 9),
+          'nomic-prefix': L('nomic (prefixed)', 'b'),
+          'openai-large': L('OpenAI 3-large', 'l'),
+          'gemini-embedding-001': L('gemini-001 †', 'l'),
+          'voyage-code-4': L('voyage-code-4 †', 'l'),
+          'candle': L('jina-v2 ‡', 'r'),
+          'mxbai': L('mxbai', 'r'),
+        },
+        index: {
+          'codestral-embed': L('codestral-embed-2505', 'l', -2),
+          'embeddinggemma-prefix': L('embeddinggemma (prefix)', 'l'),
+          'qwen3-8b-instruct': L('qwen3-8b', 'l'),
+          'qwen3-0.6b-instruct': L('qwen3-0.6b (instruct)', 'r'),
+          'embeddinggemma': L('embeddinggemma (raw)', 'r'),
+          'nomic-prefix': L('nomic (prefixed)', 'l'),
+          'openai-large': L('OpenAI 3-large', 'r'),
+          'openai-small': L('OpenAI 3-small', 'l'),
+          'gemini-embedding-001': L('gemini-001 †', 'r'),
+          'voyage-code-4': L('voyage-code-4 †', 'r', 12),
+          'candle': L('jina-v2 ‡', 'r'),
+        },
+      };
+
+      const draw = () => {
+        const isLat = axis === 'latency';
+        const padL = 48, padR = 22, padTop = 30, padBot = 44;
+        const W = 680, H = 342;
+        const plotW = W - padL - padR, plotH = H - padTop - padBot;
+        const [xMin, xMax] = isLat ? [16, 1250] : [22, 520];
+        const xVal = (d: MainRow) => (isLat ? d.p50_ms : (d.idx_s as number));
+        const xAt = (v: number) => padL + ((Math.log10(v) - Math.log10(xMin)) / (Math.log10(xMax) - Math.log10(xMin))) * plotW;
+        const yOf = (mrr: number) => padTop + (1 - (mrr - 0.45) / (0.9 - 0.45)) * plotH;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="MRR@10 against ${isLat ? 'query latency' : 'index time'}">`;
+        const xTicks = isLat ? [20, 50, 100, 200, 500, 1000] : [40, 60, 100, 200, 400];
+        xTicks.forEach((t) => {
+          const x = xAt(t);
+          svg += `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${H - padBot}" stroke="var(--line)" stroke-width="1"/>`;
+          svg += `<text x="${x}" y="${H - padBot + 16}" text-anchor="middle" font-size="11.5" fill="${INK3}">${isLat ? ms(t) : t + ' s'}</text>`;
+        });
+        [0.5, 0.6, 0.7, 0.8, 0.9].forEach((t) => {
+          const y = yOf(t);
+          svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+          svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="${INK3}">${t.toFixed(1)}</text>`;
+        });
+        svg += `<text x="${padL - 36}" y="12" font-size="11.5" fill="${INK3}">MRR@10</text>`;
+
+        // Pareto frontier, computed from the data: walking from fastest to
+        // slowest, a point is on it only if it beats every faster point.
+        // jina-v2 is left out because its timings are not comparable.
+        const frontier: MainRow[] = [];
+        pts.filter((d) => !d.isCandle).slice().sort((a, b) => xVal(a) - xVal(b) || b.mrr10 - a.mrr10).forEach((d) => {
+          if (!frontier.length || d.mrr10 > frontier[frontier.length - 1].mrr10) frontier.push(d);
+        });
+        let path = '';
+        frontier.forEach((d, i) => {
+          const x = xAt(xVal(d)), y = yOf(d.mrr10);
+          path += i === 0 ? `M${x},${y}` : `H${x}V${y}`;
+        });
+        path += `H${W - padR}`;
+        svg += `<path d="${path}" fill="none" stroke="${INK2}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+        const onFrontier = new Set(frontier.map((d) => d.id));
+
+        pts.forEach((d) => {
+          const cx = xAt(xVal(d)), cy = yOf(d.mrr10);
+          const r = d.winner ? 7.5 : 5.5;
+          const ls = LABELS[axis][d.id];
+          const strong = d.winner || onFrontier.has(d.id);
+          svg += `<g class="cs-pt" data-id="${d.id}">
+            <circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="transparent"/>
+            ${d.isCandle
+              ? `<circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="${SURFACE}" stroke="${COL_WARN}" stroke-width="2"/>`
+              : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colorMain(d)}" stroke="${SURFACE}" stroke-width="2"/>`}
+            ${ls ? `<text x="${cx + ls.dx}" y="${cy + ls.dy}" text-anchor="${ls.anchor}" font-size="11.5" font-weight="${d.winner ? '600' : '400'}" fill="${strong ? INK : INK2}">${ls.text}</text>` : ''}
+          </g>`;
+        });
+
+        svg += `<text x="${padL + plotW / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="${INK3}">${isLat ? 'Median time to answer one query (log scale)' : 'Time to embed all 4,011 symbols (log scale)'}</text>`;
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-pt').forEach((pt) => {
+          const d = byId(pt.dataset.id!);
+          pt.addEventListener('mouseenter', (e) => {
+            showTip(e, `
+              <div class="cs-tip-title">${d.name}</div>
+              ${d.isCandle ? '<div class="cs-tip-sub">Timed through the CLI: includes process start, model load and parsing</div>' : ''}
+              <div class="cs-tip-grid">
+                <span>MRR@10</span><strong>${d.mrr10.toFixed(3)}</strong>
+                <span>Query p50 / p95</span><strong>${ms(d.p50_ms)} / ${ms(d.p95_ms)}</strong>
+                <span>Index 4,011 symbols</span><strong>${d.idx_s} s</strong>
+                <span>Dimensions</span><strong>${d.dims}</strong>
+                <span>On the frontier</span><strong>${onFrontier.has(d.id) ? 'yes' : 'no'}</strong>
+              </div>
+            `);
+          });
+          pt.addEventListener('mousemove', moveTip);
+          pt.addEventListener('mouseleave', hideTip);
+        });
+        setActive(root.querySelector('[data-role="axis"]'), 'x', axis);
+      };
+
+      root.querySelector('[data-role="axis"]')?.addEventListener('click', (e) => {
+        const x = (e.target as HTMLElement).dataset.x as typeof axis | undefined;
+        if (x) { axis = x; draw(); }
+      });
+      draw();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 3. Prefix effect: raw -> prefixed dumbbells on all three benchmarks */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'prefix') {
+      let metric: ScoreKey = 'mrr10';
+      const MODELS = [
+        { name: 'embeddinggemma', raw: 'embeddinggemma', pref: 'embeddinggemma-prefix', doc: 'title: none | text: ', qry: 'task: code retrieval | query: ' },
+        { name: 'qwen3-embedding:0.6b', raw: 'qwen3-0.6b', pref: 'qwen3-0.6b-instruct', doc: '(none)', qry: 'Instruct: Given a natural language code search query…\\nQuery: ' },
+        { name: 'nomic-embed-text', raw: 'nomic', pref: 'nomic-prefix', doc: 'search_document: ', qry: 'search_query: ' },
+      ];
+      const BENCH = [
+        { key: 'adi', label: 'adi-family', n: '40 queries' },
+        { key: 'cosqa', label: 'CoSQA', n: '500 queries' },
+        { key: 'advtest', label: 'AdvTest', n: '500 queries' },
+      ] as const;
+      const score = (id: string, bench: (typeof BENCH)[number]['key']): number =>
+        bench === 'adi' ? byId(id)[metric] : PUBLIC_DATA[id][bench]![metric];
+
+      const rows = MODELS.flatMap((m, mi) => BENCH.map((b, bi) => ({ m, b, mi, bi })));
+
+      const draw = () => {
+        const labelW = 236, plotW = 350, rightW = 104;
+        const W = labelW + plotW + rightW;
+        const rowH = 27, groupGap = 12, padTop = 10, padBot = 28;
+        const H = padTop + rows.length * rowH + (MODELS.length - 1) * groupGap + padBot;
+        const xOf = (v: number) => labelW + v * plotW;
+        const yOf = (mi: number, bi: number) => padTop + (mi * BENCH.length + bi) * rowH + mi * groupGap + rowH / 2;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="${METRIC_LABEL[metric]} with and without the task prefix">`;
+        [0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach((t) => {
+          const x = xOf(t);
+          svg += `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${H - padBot}" stroke="var(--line)" stroke-width="1"/>`;
+          svg += `<text x="${x}" y="${H - 9}" text-anchor="middle" font-size="11.5" fill="${INK3}">${isPctMetric(metric) ? Math.round(t * 100) + '%' : t.toFixed(1)}</text>`;
+        });
+
+        rows.forEach(({ m, b, mi, bi }, idx) => {
+          const cy = yOf(mi, bi);
+          const v0 = score(m.raw, b.key), v1 = score(m.pref, b.key);
+          const ref = score('openai-large', b.key);
+          const d = v1 - v0;
+          const flat = Math.abs(d) < 0.005;
+          const col = flat ? COL_LOCAL : d > 0 ? COL_OK : COL_ERR;
+          const x0 = xOf(v0), x1 = xOf(v1), xr = xOf(ref);
+          svg += `<g class="cs-row" data-idx="${idx}">
+            <rect class="cs-row-bg" x="0" y="${cy - rowH / 2}" width="${W}" height="${rowH}" fill="transparent"/>
+            ${bi === 0 ? `<text x="0" y="${cy + 4}" font-size="12" font-weight="600" fill="${INK}">${m.name}</text>` : ''}
+            <text x="${labelW - 12}" y="${cy + 4}" text-anchor="end" font-size="11.5" fill="${INK2}">${b.label}</text>
+            <line x1="${xr}" y1="${cy - 8}" x2="${xr}" y2="${cy + 8}" stroke="${COL_OPENAI}" stroke-width="2.5"/>
+            <line x1="${x0}" y1="${cy}" x2="${x1}" y2="${cy}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="${x0}" cy="${cy}" r="5" fill="${COL_LOCAL}" stroke="${SURFACE}" stroke-width="1.5"/>
+            <circle cx="${x1}" cy="${cy}" r="6" fill="${col}" stroke="${SURFACE}" stroke-width="1.5"/>
+            <text x="${Math.max(x0, x1, xr) + 12}" y="${cy + 4}" font-size="11.5" fill="${INK2}"><tspan font-weight="600" fill="${INK}">${fmtDelta(metric, d)}</tspan> → ${fmt(metric, v1)}</text>
+          </g>`;
+        });
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-row').forEach((row) => {
+          const { m, b } = rows[Number(row.dataset.idx)];
+          row.addEventListener('mouseenter', (e) => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'var(--bg-hover)');
+            const v0 = score(m.raw, b.key), v1 = score(m.pref, b.key);
+            showTip(e, `
+              <div class="cs-tip-title">${m.name} on ${b.label}</div>
+              <div class="cs-tip-sub">${b.n}</div>
+              <div class="cs-tip-grid">
+                <span>Raw</span><strong>${fmt(metric, v0)}</strong>
+                <span>Prefixed</span><strong>${fmt(metric, v1)} (${fmtDelta(metric, v1 - v0)})</strong>
+                <span>text-embedding-3-large</span><strong>${fmt(metric, score('openai-large', b.key))}</strong>
+              </div>
+              <div class="cs-tip-code">doc: ${m.doc}<br/>qry: ${m.qry}</div>
+            `);
+          });
+          row.addEventListener('mousemove', moveTip);
+          row.addEventListener('mouseleave', () => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'transparent');
+            hideTip();
+          });
+        });
+        setActive(root.querySelector('[data-role="metric"]'), 'metric', metric);
+      };
+
+      root.querySelector('[data-role="metric"]')?.addEventListener('click', (e) => {
+        const m = (e.target as HTMLElement).dataset.metric as ScoreKey | undefined;
+        if (m) { metric = m; draw(); }
+      });
+      draw();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 4. Per-category heatmap: one hue, continuous, sortable              */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'heatmap') {
+      const COLS = [
+        { key: 'mrr10', label: 'Overall' },
+        { key: 'conceptual', label: 'Conceptual' },
+        { key: 'mechanism', label: 'Mechanism' },
+        { key: 'nl', label: 'Natural lang' },
+        { key: 'typescript', label: 'TypeScript' },
+        { key: 'error', label: 'Error & edge' },
+      ] as const;
+      type ColKey = (typeof COLS)[number]['key'];
+      let sortKey: ColKey = 'mrr10';
+      const resetBtn = root.querySelector<HTMLButtonElement>('[data-role="reset"]')!;
+      const val = (d: MainRow, k: ColKey) => (k === 'mrr10' ? d.mrr10 : d.cats[k]);
+      // One hue, light to dark: opacity grows linearly with the score.
+      const heat = (v: number) => (0.03 + Math.pow(Math.max(0, Math.min(1, (v - 0.1) / 0.85)), 1.7) * 0.77).toFixed(2);
+
+      const draw = () => {
+        const rows = MAIN_DATA.filter((d) => d.id !== 'fts5').slice().sort((a, b) => val(b, sortKey) - val(a, sortKey));
+        const ranks: Record<string, Record<string, number>> = {};
+        COLS.forEach((c) => {
+          ranks[c.key] = {};
+          rows.forEach((d) => { ranks[c.key][d.id] = 1 + rows.filter((o) => val(o, c.key) > val(d, c.key)).length; });
+        });
+
+        const labelW = 222, cellW = 76, cellH = 29, headH = 32, gapAfterFirst = 8;
+        const W = labelW + COLS.length * cellW + gapAfterFirst + 4;
+        const H = headH + rows.length * cellH + 6;
+        const colX = (ci: number) => labelW + ci * cellW + (ci > 0 ? gapAfterFirst : 0);
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="MRR@10 by query category">`;
+        COLS.forEach((c, ci) => {
+          const active = sortKey === c.key;
+          svg += `<g class="cs-col-head" data-col="${c.key}">
+            <rect x="${colX(ci) + 2}" y="2" width="${cellW - 4}" height="${headH - 6}" rx="5" fill="${active ? 'var(--bg-hover)' : 'transparent'}"/>
+            <text x="${colX(ci) + cellW / 2}" y="${headH - 11}" text-anchor="middle" font-size="11.5" font-weight="${active ? '600' : '500'}" fill="${active ? INK : INK2}">${c.label}${active ? ' ↓' : ''}</text>
+          </g>`;
+        });
+
+        rows.forEach((d, ri) => {
+          const y = headH + ri * cellH;
+          svg += `<text x="${labelW - 10}" y="${y + cellH / 2 + 4}" text-anchor="end" font-size="12" font-weight="${d.winner ? '600' : '400'}" fill="${d.winner ? INK : INK2}">${d.name}</text>`;
+          COLS.forEach((c, ci) => {
+            const v = val(d, c.key);
+            const best = ranks[c.key][d.id] === 1;
+            svg += `<g class="cs-cell" data-id="${d.id}" data-col="${c.key}">
+              <rect x="${colX(ci) + 1}" y="${y + 1}" width="${cellW - 2}" height="${cellH - 2}" rx="3" fill="${COL_OK}" fill-opacity="${heat(v)}" stroke="transparent" stroke-width="1.4"/>
+              <text x="${colX(ci) + cellW / 2}" y="${y + cellH / 2 + 4}" text-anchor="middle" font-size="12" font-weight="${best ? '700' : '400'}" fill="${INK}">${v.toFixed(3)}</text>
+            </g>`;
+          });
+        });
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-col-head').forEach((h) => {
+          h.addEventListener('click', () => { sortKey = h.dataset.col as ColKey; draw(); });
+        });
+        canvas.querySelectorAll<SVGGElement>('.cs-cell').forEach((cell) => {
+          const d = byId(cell.dataset.id!);
+          const col = COLS.find((x) => x.key === cell.dataset.col)!;
+          cell.addEventListener('mouseenter', (e) => {
+            cell.querySelector('rect')!.setAttribute('stroke', INK);
+            showTip(e, `
+              <div class="cs-tip-title">${d.name}</div>
+              <div class="cs-tip-grid">
+                <span>${col.label}</span><strong>${col.key === 'mrr10' ? '40 queries' : '8 queries'}</strong>
+                <span>MRR@10</span><strong>${val(d, col.key).toFixed(3)}</strong>
+                <span>Rank in column</span><strong>#${ranks[col.key][d.id]} of ${rows.length}</strong>
+              </div>
+            `);
+          });
+          cell.addEventListener('mousemove', moveTip);
+          cell.addEventListener('mouseleave', () => {
+            cell.querySelector('rect')!.setAttribute('stroke', 'transparent');
+            hideTip();
+          });
+        });
+        resetBtn.textContent = sortKey === 'mrr10' ? 'Sorted: Overall' : 'Reset to Overall';
+      };
+
+      resetBtn.addEventListener('click', () => { sortKey = 'mrr10'; draw(); });
+      draw();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 5. Cross-benchmark: same metric in three panels, ranks computed     */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'cross') {
+      let metric: ScoreKey = 'mrr10';
+      let sortBy: 'avg' | 'adi' | 'cosqa' | 'adv' = 'avg';
+      const PANELS = [
+        { key: 'adi', title: 'adi-family', sub: 'our Rust + TS repo' },
+        { key: 'cosqa', title: 'CoSQA', sub: 'web queries → Python' },
+        { key: 'adv', title: 'AdvTest', sub: 'anonymized Python' },
+      ] as const;
+      type PKey = (typeof PANELS)[number]['key'];
+      // Every config that ran on at least the two public sets it could.
+      const IDS = MAIN_DATA.filter((d) => PUBLIC_DATA[d.id]).map((d) => d.id);
+
+      const draw = () => {
+        const get = (id: string, p: PKey): number | null =>
+          p === 'adi' ? byId(id)[metric] : (PUBLIC_DATA[id][p === 'cosqa' ? 'cosqa' : 'advtest']?.[metric] ?? null);
+        // Ranks only among configs that ran on all three, so they are comparable.
+        const ranked = IDS.filter((id) => PANELS.every((p) => get(id, p.key) !== null));
+        const rank = (id: string, p: PKey) => 1 + ranked.filter((o) => (get(o, p) as number) > (get(id, p) as number)).length;
+        const avg = (id: string) => (ranked.includes(id) ? PANELS.reduce((s, p) => s + rank(id, p.key), 0) / PANELS.length : null);
+
+        const items = IDS.slice().sort((a, b) => {
+          if (sortBy === 'avg') return (avg(a) ?? 99) - (avg(b) ?? 99) || byId(b).mrr10 - byId(a).mrr10;
+          return (get(b, sortBy) ?? -1) - (get(a, sortBy) ?? -1);
+        });
+
+        const labelW = 214, panelW = 146, gap = 12, barMax = 70;
+        const W = labelW + 3 * panelW + 2 * gap + 44;
+        const headH = 38, rowH = 27;
+        const H = headH + items.length * rowH + 8;
+        const px = (pi: number) => labelW + pi * (panelW + gap);
+        const avgX = W - 4;
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="${METRIC_LABEL[metric]} on three benchmarks">`;
+        PANELS.forEach((p, pi) => {
+          svg += `<text x="${px(pi)}" y="14" font-size="12" font-weight="600" fill="${INK}">${p.title}</text>`;
+          svg += `<text x="${px(pi)}" y="28" font-size="11" fill="${INK3}">${p.sub}</text>`;
+          svg += `<line x1="${px(pi)}" y1="${headH - 2}" x2="${px(pi)}" y2="${H - 6}" stroke="var(--line-strong)" stroke-width="1"/>`;
+        });
+        svg += `<text x="${avgX}" y="14" text-anchor="end" font-size="12" font-weight="600" fill="${INK}">Avg</text>`;
+        svg += `<text x="${avgX}" y="28" text-anchor="end" font-size="11" fill="${INK3}">rank</text>`;
+
+        const maxOf = (p: PKey) => Math.max(...IDS.map((id) => get(id, p) ?? 0));
+        items.forEach((id, i) => {
+          const d = byId(id);
+          const y = headH + i * rowH;
+          const cy = y + rowH / 2;
+          const a = avg(id);
+          svg += `<g class="cs-row" data-id="${id}">
+            <rect class="cs-row-bg" x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>
+            <text x="${labelW - 10}" y="${cy + 4}" text-anchor="end" font-size="11.5" font-weight="${d.winner ? '600' : '400'}" fill="${d.winner ? INK : INK2}">${d.name}</text>`;
+          PANELS.forEach((p, pi) => {
+            const v = get(id, p.key);
+            if (v === null) {
+              svg += `<text x="${px(pi) + 6}" y="${cy + 4}" font-size="11.5" fill="${INK3}">not run</text>`;
+              return;
+            }
+            const bw = (v / maxOf(p.key)) * barMax;
+            svg += `<rect x="${px(pi)}" y="${y + 6}" width="${bw}" height="${rowH - 12}" rx="3" fill="${colorMain(d)}"/>`;
+            svg += `<text x="${px(pi) + bw + 5}" y="${cy + 4}" font-size="11.5" fill="${INK2}">${fmt(metric, v)}${a !== null ? `<tspan dx="5" font-weight="600" fill="${INK}">#${rank(id, p.key)}</tspan>` : ''}</text>`;
+          });
+          svg += `<text x="${avgX}" y="${cy + 4}" text-anchor="end" font-size="12" font-weight="600" fill="${INK}">${a !== null ? a.toFixed(1) : '—'}</text>
+          </g>`;
+        });
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-row').forEach((row) => {
+          const id = row.dataset.id!;
+          const a = avg(id);
+          const line = (p: PKey) => {
+            const v = get(id, p);
+            return v === null ? 'not run' : `${fmt(metric, v)}${a !== null ? ` (#${rank(id, p)} of ${ranked.length})` : ''}`;
+          };
+          row.addEventListener('mouseenter', (e) => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'var(--bg-hover)');
+            showTip(e, `
+              <div class="cs-tip-title">${byId(id).name}</div>
+              <div class="cs-tip-sub">${METRIC_LABEL[metric]}</div>
+              <div class="cs-tip-grid">
+                <span>adi-family</span><strong>${line('adi')}</strong>
+                <span>CoSQA</span><strong>${line('cosqa')}</strong>
+                <span>AdvTest</span><strong>${line('adv')}</strong>
+                <span>Average rank</span><strong>${a !== null ? a.toFixed(1) : 'unranked'}</strong>
+              </div>
+            `);
+          });
+          row.addEventListener('mousemove', moveTip);
+          row.addEventListener('mouseleave', () => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'transparent');
+            hideTip();
+          });
+        });
+        setActive(root.querySelector('[data-role="metric"]'), 'metric', metric);
+        setActive(root.querySelector('[data-role="sort"]'), 'sort', sortBy);
+      };
+
+      root.querySelector('[data-role="metric"]')?.addEventListener('click', (e) => {
+        const m = (e.target as HTMLElement).dataset.metric as ScoreKey | undefined;
+        if (m) { metric = m; draw(); }
+      });
+      root.querySelector('[data-role="sort"]')?.addEventListener('click', (e) => {
+        const s = (e.target as HTMLElement).dataset.sort as typeof sortBy | undefined;
+        if (s) { sortBy = s; draw(); }
+      });
+      draw();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 6. Ablations: diverging delta bars, all 8 models, one shared scale  */
+    /* ------------------------------------------------------------------ */
+    if (kind === 'ablations') {
+      let metric: MetricKey = 'mrr10';
+      // The ablation script re-embeds the queries, so API-served models can differ
+      // from the leaderboard in the 4th decimal (qwen3-8b: 0.7779 here vs 0.7792).
+      const IDS = Object.keys(ABLATION_DATA).sort((a, b) => ABLATION_DATA[b].baseline.mrr10 - ABLATION_DATA[a].baseline.mrr10);
+
+      const draw = () => {
+        const labelW = 208, baseW = 50, u = 500; // u = pixels per 1.0 of score
+        const aNeg = 0.06, aPos = 0.22, bNeg = 0.3, bPos = 0.08;
+        const aLblL = 4, aLblR = 46, bLblL = 46, bLblR = 4, gap = 16;
+        const aX0 = labelW + baseW + aLblL + aNeg * u;          // zero line, panel A
+        const aEnd = aX0 + aPos * u + aLblR;
+        const bX0 = aEnd + gap + bLblL + bNeg * u;               // zero line, panel B
+        const W = bX0 + bPos * u + bLblR + 40;
+        const headH = 40, rowH = 36;
+        const H = headH + IDS.length * rowH + 22;
+        const clampA = (d: number) => Math.max(-aNeg, Math.min(aPos, d));
+        const clampB = (d: number) => Math.max(-bNeg, Math.min(bPos, d));
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" class="cs-svg" role="img" aria-label="Change in ${METRIC_LABEL[metric]} from excluding tests and from adding hybrid search">`;
+        svg += `<text x="${labelW + baseW - 6}" y="14" text-anchor="end" font-size="12" font-weight="600" fill="${INK}">Base</text>`;
+        svg += `<text x="${labelW + baseW - 6}" y="28" text-anchor="end" font-size="11" fill="${INK3}">${METRIC_LABEL[metric]}</text>`;
+        svg += `<text x="${aX0 - aNeg * u}" y="14" font-size="12" font-weight="600" fill="${INK}">Exclude unit tests</text>`;
+        svg += `<text x="${aX0 - aNeg * u}" y="28" font-size="11" fill="${INK3}">change vs. base → new score</text>`;
+        svg += `<text x="${bX0 - bNeg * u}" y="14" font-size="12" font-weight="600" fill="${INK}">Add hybrid RRF (w = 0.2, then 0.5)</text>`;
+        svg += `<text x="${bX0 - bNeg * u}" y="28" font-size="11" fill="${INK3}">change vs. vector-only, tests excluded</text>`;
+
+        const tick = (x0: number, t: number) => {
+          const x = x0 + t * u;
+          svg += `<line x1="${x}" y1="${headH - 4}" x2="${x}" y2="${H - 20}" stroke="${t === 0 ? 'var(--line-strong)' : 'var(--line)'}" stroke-width="${t === 0 ? 1.5 : 1}"/>`;
+          svg += `<text x="${x}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${INK3}">${t === 0 ? '0' : (t > 0 ? '+' : '−') + (isPctMetric(metric) ? Math.round(Math.abs(t) * 100) + 'pp' : Math.abs(t).toFixed(1))}</text>`;
+        };
+        [0, 0.1, 0.2].forEach((t) => tick(aX0, t));
+        [-0.3, -0.2, -0.1, 0].forEach((t) => tick(bX0, t));
+
+        const bar = (x0: number, d: number, y: number, h: number, faded: boolean) => {
+          if (d === 0) return `<rect x="${x0 - 1}" y="${y}" width="2" height="${h}" fill="${COL_LOCAL}"/>`;
+          const w = Math.abs(d) * u;
+          return `<rect x="${d > 0 ? x0 : x0 - w}" y="${y}" width="${w}" height="${h}" rx="2.5" fill="${d > 0 ? COL_OK : COL_ERR}" fill-opacity="${faded ? 0.45 : 1}"/>`;
+        };
+        const lbl = (x0: number, _d: number, shown: number, y: number, text: string, strong: boolean) =>
+          `<text x="${x0 + shown * u + (shown >= 0 ? 5 : -5)}" y="${y}" text-anchor="${shown >= 0 ? 'start' : 'end'}" font-size="11" font-weight="${strong ? '600' : '400'}" fill="${strong ? INK : INK2}">${text}</text>`;
+
+        IDS.forEach((id, i) => {
+          const m = ABLATION_DATA[id];
+          const y = headH + i * rowH;
+          const cy = y + rowH / 2;
+          const base = m.baseline[metric];
+          const dA = m.noTests[metric] - base;
+          const dB2 = m.rrfNoT[metric] - m.noTests[metric];
+          const dB5 = m.rrf5NoT[metric] - m.noTests[metric];
+          svg += `<g class="cs-row" data-id="${id}">
+            <rect class="cs-row-bg" x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>
+            <text x="${labelW - 10}" y="${cy + 4}" text-anchor="end" font-size="12" font-weight="${byId(id).winner ? '600' : '400'}" fill="${byId(id).winner ? INK : INK2}">${byId(id).name}</text>
+            <text x="${labelW + baseW - 6}" y="${cy + 4}" text-anchor="end" font-size="11.5" fill="${INK2}">${fmt(metric, base)}</text>
+            ${bar(aX0, clampA(dA), cy - 6, 12, false)}
+            ${lbl(aX0, dA, Math.max(0, clampA(dA)), cy + 4, `<tspan font-weight="600" fill="${INK}">${fmtDelta(metric, dA)}</tspan> → ${fmt(metric, m.noTests[metric])}`, false)}
+            ${bar(bX0, clampB(dB2), cy - 12, 10, false)}
+            ${lbl(bX0, dB2, clampB(dB2), cy - 3, fmtDelta(metric, dB2), true)}
+            ${bar(bX0, clampB(dB5), cy + 2, 10, true)}
+            ${lbl(bX0, dB5, clampB(dB5), cy + 11, fmtDelta(metric, dB5), false)}
+          </g>`;
+        });
+        svg += `</svg>`;
+        canvas.innerHTML = svg;
+
+        canvas.querySelectorAll<SVGGElement>('.cs-row').forEach((row) => {
+          const id = row.dataset.id!;
+          const m = ABLATION_DATA[id];
+          const line = (k: VariantKey, ref: VariantKey | null) =>
+            `<strong>${fmt(metric, m[k][metric])}${ref ? ` (${fmtDelta(metric, m[k][metric] - m[ref][metric])})` : ''}</strong>`;
+          row.addEventListener('mouseenter', (e) => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'var(--bg-hover)');
+            showTip(e, `
+              <div class="cs-tip-title">${byId(id).name}</div>
+              <div class="cs-tip-sub">${METRIC_LABEL[metric]} · 40 queries</div>
+              <div class="cs-tip-grid">
+                <span>Vector only, all 4,011 symbols</span>${line('baseline', null)}
+                <span>+ exclude tests (3,141)</span>${line('noTests', 'baseline')}
+                <span>Hybrid w=0.2, all symbols</span>${line('rrf', 'baseline')}
+                <span>Hybrid w=0.2, tests excluded</span>${line('rrfNoT', 'noTests')}
+                <span>Hybrid w=0.5, tests excluded</span>${line('rrf5NoT', 'noTests')}
+              </div>
+            `);
+          });
+          row.addEventListener('mousemove', moveTip);
+          row.addEventListener('mouseleave', () => {
+            row.querySelector('.cs-row-bg')!.setAttribute('fill', 'transparent');
+            hideTip();
+          });
+        });
+        setActive(root.querySelector('[data-role="metric"]'), 'metric', metric);
+      };
+
+      root.querySelector('[data-role="metric"]')?.addEventListener('click', (e) => {
+        const m = (e.target as HTMLElement).dataset.metric as MetricKey | undefined;
+        if (m) { metric = m; draw(); }
+      });
+      draw();
+    }
+  });
+</script>
+
+<style is:global>
+  .cs-chart {
+    margin: 28px 0;
+    padding: 18px 20px;
+    background: var(--bg-raise);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+  }
+  .cs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .cs-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .cs-sub {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+  .cs-controls, .cs-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .cs-filters {
+    margin-bottom: 10px;
+  }
+  .cs-filter-label {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-right: 2px;
+  }
+  .cs-btn, .cs-pill {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 9px;
+    border-radius: var(--r);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink-2);
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .cs-pill {
+    border-radius: var(--r-pill);
+    padding: 2px 10px;
+  }
+  .cs-btn:hover, .cs-pill:hover {
+    background: var(--bg-hover);
+    color: var(--ink);
+  }
+  .cs-btn.is-active, .cs-pill.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .cs-canvas {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .cs-svg {
+    display: block;
+    width: 100%;
+    min-width: 560px;
+    height: auto;
+    font-family: var(--sans);
+  }
+  .cs-svg text {
+    user-select: none;
+  }
+  .cs-row, .cs-pt, .cs-bar, .cs-cell, .cs-col-head {
+    cursor: pointer;
+  }
+  .cs-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .cs-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cs-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .sw-accent { background: var(--accent); }
+  .sw-cloud { background: #6B46C1; }
+  .sw-local { background: #7A756D; }
+  .sw-openai { background: #2B6CB0; }
+  .sw-warn { background: #C98A1C; }
+  .sw-fts { background: #B5B0A8; }
+  .sw-ok { background: #2E8B57; }
+  .sw-err { background: #C53B3B; }
+  .sw-faded { opacity: 0.45; }
+  .sw-dot { border-radius: 50%; }
+  .sw-hollow { background: transparent; border: 2px solid #C98A1C; border-radius: 50%; box-sizing: border-box; }
+  .sw-tick { width: 3px; height: 14px; border-radius: 1px; background: #2B6CB0; }
+  .cs-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .cs-note code {
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .cs-tooltip {
+    position: fixed;
+    pointer-events: none;
+    z-index: 90;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 110ms ease, transform 110ms ease;
+    background: var(--bg-raise);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r);
+    padding: 9px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    font-size: 12px;
+    color: var(--ink);
+    max-width: 330px;
+    font-feature-settings: 'tnum';
+  }
+  .cs-tooltip.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .cs-tip-title {
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .cs-tip-sub {
+    color: var(--ink-3);
+    margin-bottom: 5px;
+  }
+  .cs-tip-grid {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 14px;
+    color: var(--ink-2);
+  }
+  .cs-tip-grid strong {
+    text-align: right;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .cs-tip-code {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    word-break: break-all;
+  }
+</style>

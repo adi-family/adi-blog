@@ -1,0 +1,174 @@
+---
+title: A 308M local model kept pace with 8B cloud embeddings on code search
+description: We benchmarked 17 code-search setups on our Rust/TS monorepo and cross-checked 14 of them on CoSQA and AdvTest, including Codestral Embed, Qwen3-8B, Gemini, Voyage, and OpenAI.
+date: 2026-12-16
+tags: [code-search, embeddings, local-ai, benchmarks]
+draft: false
+---
+
+import CodeSearchChart from '~/components/charts/CodeSearchChart.astro';
+
+When we set out to improve semantic code search in ADI (`adi-indexer`), we started with three standard assumptions:
+
+1. A paid 3072-dimensional cloud model (`text-embedding-3-large`) would probably set the quality ceiling.
+2. Adding hybrid search (Vector + SQLite FTS5 via Reciprocal Rank Fusion) would be an easy boost on top.
+3. Whatever ranked best on our own repository would be safe to ship as the default.
+
+We built an evaluation suite across our own Rust + TypeScript monorepo (`adi-family`) and cross-checked the models against two public Python benchmarks (**CoSQA** and **AdvTest**). All three assumptions turned out to be wrong.
+
+<Callout title="TL;DR — The five findings that changed our roadmap">
+- **A free, local 308M model (`embeddinggemma`, 768d) landed in the top tier on all three benchmarks.** By MRR@10 it is #2 on each one, and it is statistically tied with **`qwen3-embedding-8b`** (4096d, 26× the parameters) and with Mistral's paid **`codestral-embed-2505`**. On our repo it clearly beats **`text-embedding-3-large`** (+0.19 MRR@10).
+- **Only `codestral-embed-2505` (1536d) scored higher on pure code** (`0.849` vs. `0.804` MRR@10 on `adi-family`, `0.900` vs. `0.877` on AdvTest), a gap that is inside the noise of 40 queries, at **5× the query latency** (525ms vs. 105ms). It drops to #7 on messy web-search queries (CoSQA).
+- **Adding each model's task prefix raised MRR@10 by +0.12 to +0.20 on our repo** with the same local weights. The gain is much smaller on the public benchmarks (from −0.01 to +0.05), so treat the prefix as required plumbing, not a guaranteed 0.15.
+- **Excluding unit tests (21.7% of symbols) improved all 8 models we tried it on, by +0.015 to +0.156 MRR@10**, pushing `codestral-embed-2505` to **0.881** and `embeddinggemma` to **0.851 MRR@10** with **100% Hit@5 (40/40)**.
+- **Naive Hybrid RRF with a metadata-only FTS5 index lowered MRR@10 for all 8 models.** Seven of them lost 0.12 to 0.19 even at a gentle lexical weight of `0.2`; only `voyage-code-4` was roughly flat (−0.01).
+</Callout>
+
+## The setup: real symbols, not toy snippets
+
+Benchmarks often drift from production because they embed clean, isolated functions instead of whatever a real indexer produces. We evaluated `adi-indexer` as it actually runs:
+
+- **Internal corpus (`adi-family`)**: 141 real source files parsed by tree-sitter into **4,011 symbols** (2,634 Rust across 6 crates + 1,377 TypeScript across `oauth-router`, `channel-router`, and `design/elements`), with `0` parse errors.
+- **Document representation**: Exact `build_embed_text` output from `adi-indexer`:
+  ```text
+  {kind} {name} | {signature} | {doc_comment} | {body[:1200B]} | {declaration}
+  ```
+- **Internal query set**: 40 hand-crafted, rationale-documented queries in `queries.json`, split evenly across 5 categories (8 each): `conceptual`, `mechanism`, `natural-language`, `typescript`, and `error-edge`. Example (`C01`): *"detect duplicated code with similar syntax tree shape ignoring variable names"* → `clones.rs::near`, `clones.rs::exact`, `structure.rs::fingerprint`.
+- **External validation**:
+  - **CoSQA (`mteb/cosqa`)**: 500 real web-search queries × 20,604 Python functions (official MTEB-Code / CoIR test split).
+  - **AdvTest (`CodeXGLUE`)**: 500 queries × 5,000 Python functions where all function and variable names are anonymized (`def Func(arg_0): ...`) and docstrings are AST-stripped so lexical overlap cannot cheat.
+- **Hardware**: Apple Silicon MacBook Pro (local Ollama + local Candle; OpenAI and OpenRouter over HTTPS).
+
+One thing to keep in mind while reading: **40 queries is a small sample.** Every hit rate on `adi-family` moves in steps of 2.5 points, and the 95% interval on an MRR@10 score is roughly ±0.1. We draw those intervals on the leaderboard below and say so wherever a gap is too small to call.
+
+## Local 308M vs. frontier cloud APIs
+
+We evaluated **17 retrieval configurations** on `adi-family`: 8 local Ollama setups, 4 frontier OpenRouter models (`codestral-embed-2505`, `qwen3-embedding-8b`, `gemini-embedding-001`, `voyage-code-4`), 2 OpenAI APIs (`text-embedding-3-small` / `large`), our previous Candle default (`jina-v2-base-code`), and 2 SQLite FTS5 baselines. Switch metrics or filter by runtime below, and hover any bar for latency, indexing time, and cosine score separation.
+
+<CodeSearchChart chart="headline" />
+
+Three things stand out:
+
+1. **There is a top tier of three, and one of them is free.** `codestral-embed-2505` scores 0.849 MRR@10 (77.5% Hit@1), local `embeddinggemma` with its code prefix scores 0.804 (67.5% Hit@1, **100% Hit@10**), and `qwen3-embedding-8b` scores 0.779. Their intervals overlap almost completely. Compared query by query, `embeddinggemma` and `qwen3-embedding-8b` each win 6 of the 40 and tie the other 28; against `codestral-embed-2505` it wins 5 and loses 8. Neither difference is statistically distinguishable from zero.
+2. **The gap to the general-purpose cloud models is real.** `embeddinggemma` beats `text-embedding-3-large` (3072d, 0.612) by +0.19 MRR@10, winning 18 queries and losing 1, and beats our previous Candle default (0.496) by +0.31. It also scores well above `gemini-embedding-001` (0.587) and `voyage-code-4` (0.496), but those two ran without a task type (see the caveat in the limitations), so read their numbers as a lower bound.
+3. **Below the very top score, local models make up the whole speed/quality frontier.** With no HTTPS round-trip, `embeddinggemma` answers in **105ms p50**, about **5× faster than `codestral-embed-2505` (525ms)** and **7.5× faster than `qwen3-embedding-8b` (785ms, with a 5.6s p95)**, with vectors 2× to 5.3× smaller. Codestral holds the top-right corner: it is the only way to buy more quality, and it costs 420ms per query.
+
+<CodeSearchChart chart="speed" />
+
+Also worth noting: `adi-indexer`'s strict SQLite FTS5 `MATCH` scored **0.000 MRR@10** on natural-language queries because FTS5 defaults to implicit `AND` across `(name, description, doc_comment)`. Joining query tokens with `OR` immediately recovers `0.318 MRR@10` in `1ms`.
+
+## The cheapest fix wasn't a new model. It was 30 characters of prefix
+
+Today, most local embedding wrappers (including our own `adi-embeddings` crate) send **raw text** for both documents and queries. Modern asymmetric embedding models are trained with a short task prefix, and leaving it out costs accuracy.
+
+When we added each model's official document/query prefix, **keeping the same model weights and corpus**, every prefix-trained model improved on our repo:
+
+| Model | Raw MRR@10 | Prefixed MRR@10 | Gain | Hit@1 | Prefix Used |
+|---|---:|---:|---:|---:|---|
+| `nomic-embed-text` | 0.501 | **0.697** | **+0.196** | 35% → 55% | `search_document:` / `search_query:` |
+| `qwen3-embedding:0.6b` | 0.576 | **0.707** | **+0.131** | 40% → 57.5% | `Instruct: Given a natural language code search query…\nQuery: ` |
+| `embeddinggemma` | 0.682 | **0.804** | **+0.122** | 52.5% → 67.5% | `title: none \| text: ` / `task: code retrieval \| query: ` |
+
+All three gains hold up query by query (for `nomic-embed-text`, 21 queries improved and 1 got worse). The public benchmarks tell a more modest story, though, and it would be misleading to leave them out:
+
+<CodeSearchChart chart="prefix" />
+
+- **`embeddinggemma`** benefits everywhere: +0.122 on `adi-family`, +0.047 on CoSQA, +0.026 on AdvTest (MRR@10).
+- **`qwen3-embedding:0.6b`** gains on our repo only. On CoSQA and AdvTest the instruction changes nothing (−0.001 and +0.007).
+- **`nomic-embed-text`** gains the most on our repo and gets slightly *worse* on CoSQA (−0.010).
+
+Our reading: the prefix matters most where queries are long, natural-language descriptions and documents carry prose (doc comments, descriptive names), which is exactly our repo. It is still the right default. It costs nothing at runtime, it is how these models were trained, and where it hurt, it cost about 0.01. Adding `doc_prefix` and `query_prefix` to an embedding client is a 10-line change. Just don't expect the full +0.12 to +0.20 on every codebase.
+
+## Where models actually break
+
+Aggregate MRR hides failure modes. Splitting `adi-family` by query category shows *why* certain models feel flaky in real use. Click any column header to re-sort. Each cell rests on only 8 queries, so look for patterns across a row instead of comparing third decimals:
+
+<CodeSearchChart chart="heatmap" />
+
+- **`embeddinggemma` (code prefix) and `codestral-embed-2505` are the only two with no weak category.** Neither drops below 0.70 anywhere (`0.713`–`0.875` and `0.708`–`0.938`).
+- **`jina-v2-base-code`** looks great on TypeScript (`0.781`) where query words overlap code identifiers, but collapses on `natural-language` (`0.223`) and `error-edge` (`0.375`).
+- **`voyage-code-4`** has the same shape, more extreme: #2 on TypeScript (`0.875`) and last among the embedding models on `conceptual` (`0.198`). That shape is consistent with queries being embedded as if they were documents (see the limitations).
+- **`nomic-embed-text` (raw)** collapses on TypeScript (`0.195`). Adding its prefix more than triples that to `0.606`.
+- **`qwen3-embedding:0.6b` (instruct)** is the best *local* model on TypeScript (`0.844`), behind only Codestral and Voyage.
+
+## External validation saved us from a bad recommendation
+
+Forty queries on your own repo is enough to form a hypothesis, not enough to ship a default. So we ran 14 of the configurations on **CoSQA** (500 real web queries × 20,604 functions) and **AdvTest** (500 queries × 5,000 anonymized, docstring-stripped functions). The chart uses the same metric in all three panels; it opens on MRR@10, and NDCG@10 (the official CoSQA metric) and Hit@1 are one click away.
+
+<CodeSearchChart chart="cross" />
+
+What this comparison showed:
+
+1. **`embeddinggemma` (308M local, code prefix) is #2 on all three benchmarks by MRR@10** (`0.804` on `adi-family`, `0.320` on CoSQA, `0.877` on AdvTest), which gives it the best average rank (2.0). On AdvTest it puts the right function first **83.4%** of the time with every identifier anonymized, and on CoSQA it has the highest Hit@10 of any model (**74.2%**).
+2. **`qwen3-embedding-8b` is its equal, and which one "wins" depends on the metric.** It is #1 on CoSQA (`0.351`) and #3 on the other two, for an average rank of 2.3. Switch the chart to NDCG@10 and the two swap places on `adi-family` (0.756 vs. 0.752), which hands Qwen the best average instead. We call it a tie on quality. Qwen costs about 7.5× the query latency and 5.3× the vector size.
+3. **`codestral-embed-2505` is the strongest pure-code model, but slips on messy web queries.** It is #1 on both `adi-family` (`0.849`) and AdvTest (`0.900`), then drops to #7 on CoSQA (`0.247`).
+4. **`nomic-embed-text` does *not* generalize.** On `adi-family`, `nomic-embed-text (prefixed)` placed #5 (`0.697`) and looked like an attractive "fast default" at 23ms latency. On CoSQA (`0.198`, #13 of 14) and AdvTest (`0.509`, #11) it falls to the bottom of the vector pack. Our Rust codebase has rich English doc comments and descriptive identifiers; once that prose disappears, `nomic` struggles to read code structure. This is the recommendation the public benchmarks stopped us from making.
+
+One more data point the chart includes for completeness: `gemini-embedding-001` scores 0.872 MRR@10 on AdvTest, level with Qwen3-8B, even without a task type. It was not run on CoSQA, so it has no average rank.
+
+## What a developer actually sees (and a quirk in `mteb/cosqa`)
+
+Aggregate metrics can hide what a developer or coding agent actually experiences when scanning the top results. Here is the exact rank distribution for **`embeddinggemma` (code prefix)**:
+
+| Benchmark | #1 | Top 2 | Top 3 | Top 5 | Top 10 | Median | p90 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`adi-family`** (40q × 4,011 symbols) | **67.5%** | 87.5% | **92.5%** | **95.0%** | **100.0%** | #1 | #3 |
+| **`adi-family` + `exclude_tests`** (3,141 prod) | **75.0%** | — | **92.5%** | **100.0%** | **100.0%** | #1 | #3 |
+| **`AdvTest`** (500q × 5,000 anonymized) | **83.4%** | 88.6% | **91.0%** | **94.4%** | **95.8%** | #1 | #3 |
+| **`CoSQA` (unique-code ties counted)**\* | **58.6%** | 65.2% | **67.4%** | **71.8%** | **81.0%** | #1 | #20 |
+
+<Callout title="The mteb/cosqa duplicate-corpus quirk">
+Why does every model score so low on CoSQA (`embeddinggemma`: `0.419 NDCG@10`, `16.6% Hit@1`) when the same model hits `83.4% Hit@1` on AdvTest? We inspected the misses and found that the official 20,604-row `mteb/cosqa` corpus contains only **6,267 unique Python snippets**. The same function appears 3–10× under different doc IDs across partitions, so **426 of 500 test queries** have exact-text duplicates with identical cosine scores. Under strict doc-ID tie-breaking, an earlier duplicate ID lands at #1 while the labelled test ID lands at #6–#10. Counting exact-text ties, which is what a human or agent actually sees, puts the right function at **#1 on 58.6%** of queries and in the **top 10 on 81.0%**. The duplicates are the same for every model, so we still trust the CoSQA ordering, but the absolute numbers understate real quality.
+</Callout>
+
+## Two pipeline ablations that flipped our roadmap
+
+Before touching model selection, two engineering questions always come up: *(1) Should we exclude unit tests from semantic search?* and *(2) Does Hybrid RRF (Vector + BM25/FTS5) beat pure vector search?*
+
+Out of 4,011 indexed symbols in `adi-family`, **870 (21.7%)** are unit tests (`#[cfg(test)]`, `mod tests`, `*_tests.rs`, `*.test.ts`). For Hybrid RRF (`k=60`), we gave SQLite FTS5 its fairest shot: stopword-filtered `OR`-tokenized `symbols_fts` at gentle (`w=0.2`) and moderate (`w=0.5`) weights. We ran both on 8 models. The chart shows each change as a difference against the same model without it:
+
+<CodeSearchChart chart="ablations" />
+
+### 1. Excluding unit tests helped every model (+0.015 to +0.156 MRR@10)
+
+All eight models improved when test symbols were filtered out:
+
+- **`codestral-embed-2505`**: `0.849` → **`0.881` MRR@10**, **82.5% Hit@1**, **97.5% Hit@5**
+- **`embeddinggemma` (local, code prefix)**: `0.804` → **`0.851` MRR@10**, **75.0% Hit@1**, **100.0% Hit@5 (40/40 in the top 5)**
+- **`qwen3-embedding-8b` (instruct)**: `0.778` → **`0.848` MRR@10**, **100.0% Hit@10**
+- **`gemini-embedding-001`**: `0.587` → **`0.743` MRR@10** (+20pp Hit@1)
+- **`text-embedding-3-large`**: `0.612` → **`0.733` MRR@10** (+15pp Hit@1)
+
+The models that were most distracted by tests gain the most (Gemini and OpenAI), the strongest models gain 0.03 to 0.07, and `voyage-code-4` barely moves (+0.015). With tests excluded the top three sit at 0.881, 0.851 and 0.848, even closer together than before.
+
+Unit tests are literally written to describe *what* a function does in plain English (`a_symbol_body_is_capped_on_a_character_boundary`), so they directly compete with the implementation for #1. On query `N07` (*"smoke test an embedding provider right now and check vector width and latency"*), `embeddinggemma` ranked `indexer/mod.rs::tests` (#1) and `ollama.rs::tests` (#2) ahead of the actual implementation `ondemand.rs::ask` (#3) purely because the query contained the word "test".
+
+### 2. Naive Hybrid RRF with `symbols_fts` lowered MRR@10 for every model
+
+Even after removing stopwords and dialing the FTS weight down to `w=0.2`, fusing `symbols_fts` via RRF cost seven of the eight models between 0.12 and 0.19 MRR@10 (`0.851 → 0.696` on `embeddinggemma`; `0.733 → 0.606` on OpenAI `3-large`). Raising the weight to `w=0.5` made it worse (−0.20 to −0.27). The one exception is `voyage-code-4`, which stays roughly flat (−0.01) and even gains 5 points of Hit@10: when the vector ranking is weak, lexical hits have less to displace.
+
+The reason is structural: `symbols_fts` only indexes `(name, description, doc_comment)`, **not function bodies**. On conceptual or natural-language queries, it injects high-rank partial keyword hits that displace stronger semantic matches. Hybrid search only pays off if lexical search is reserved for exact-identifier lookups or backed by a full-body BM25 index. We have not tested either of those yet.
+
+## Scope, limitations, and what we're shipping next
+
+- **Sample size**: `adi-family` has 40 queries. Differences under roughly 0.1 MRR@10 between two models are not statistically reliable; the three-way tie at the top is the clearest example. The intervals in the leaderboard are 95% percentile bootstraps over queries. We did not compute intervals for CoSQA and AdvTest; with 500 queries each, gaps of 0.01 to 0.02 there (for example `embeddinggemma` vs. `qwen3-embedding-8b`) should also be read as ties.
+- **Paid comparison scope**: Paid baselines cover OpenAI (`text-embedding-3-small`, `text-embedding-3-large`) plus four frontier OpenRouter models: Mistral's dedicated code embedder (`mistralai/codestral-embed-2505`), Voyage AI's `mongodb/voyage-code-4`, Google's `google/gemini-embedding-001`, and `qwen/qwen3-embedding-8b`.
+- **Voyage and Gemini ran without a task type**: Our harness sent only `model` and `input` to OpenRouter's `/v1/embeddings`, so `voyage-code-4` and `gemini-embedding-001` embedded queries and documents the same way instead of using Voyage's `input_type="query"` or Gemini's `CODE_RETRIEVAL_QUERY` task type. That likely explains why they lag on `adi-family` (`0.496` and `0.587`) while doing well on AdvTest (`0.829` and `0.872` MRR@10), and it means this post does not show that `embeddinggemma` beats either model at its best. Models that take their instruction as plain text (`embeddinggemma`, `qwen3-embedding-8b`) and `codestral-embed-2505` are not affected.
+- **Latency is one laptop on one network**: Cloud timings include the HTTPS round-trip from our machine and will differ from yours. The `jina-v2-base-code` timings were taken through the `adi-mono indexer` CLI and include process start and model load, so they are not comparable with the others.
+- **Languages**: `adi-family` covers Rust and TypeScript; `CoSQA` and `AdvTest` are Python.
+- **`jina-v2-base-code` (Candle)**: Evaluated end-to-end through `adi-mono indexer` on `adi-family` (`0.496 MRR@10`), not on the 20.6k-doc Python public datasets.
+
+Based on these results, we're wiring three concrete changes into `adi-embeddings` and `adi-indexer`:
+
+1. **Add `doc_prefix` and `query_prefix` to `EmbeddingBackendManifest`** (plus `Embedder::embed_query`) so asymmetric models like `embeddinggemma` and `qwen3-embedding` are called the way they were trained. That was worth +0.12 to +0.20 MRR@10 on our repo.
+2. **Exclude unit tests by default in semantic search (`--exclude-tests`)**, which removes 21.7% of the index and gets `embeddinggemma` to **100% Hit@5**.
+3. **Switch `OllamaEmbedder` to batched `/api/embed`** (`input: [...]`) instead of sequential `/api/embeddings` calls (~5–10× faster indexing).
+
+Everything (corpus extraction, the 40 rationale-documented queries, public dataset runners, ablations, and raw JSON dumps) lives under `experiment/code-search/` in `adi-family`:
+
+```bash
+python3 experiment/code-search/corpus.py --rebuild
+python3 experiment/code-search/eval.py
+python3 experiment/code-search/eval_public.py
+python3 experiment/code-search/eval_ablations.py
+```
